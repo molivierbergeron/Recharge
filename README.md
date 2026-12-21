@@ -146,6 +146,8 @@ qu'ABRP propose ; la page montre l'avant, la prévue et l'après : minutes et km
 données en direct), puissance et nom. Relecture à l'ouverture, toutes les 30 s et avec Actualiser.
 Les adresses se complètent pendant la saisie. Dans la liste des bornes, le marqueur à droite épingle
 une borne : elle s'affiche sous l'avant et l'après (épingles gardées par destination, sur le téléphone).
+Quand Google propose plusieurs routes (ex. la 40 ou la 20 vers Québec), tu touches la tienne ;
+elle est gardée par un point de passage pour les relectures.
 
 Données : Google Places API (New), champ `evChargeOptions`, recherche le long du trajet de Routes
 API. Le relais Cloudflare `recharge-en-route` garde la clé dans le secret `GOOGLE_MAPS_KEY` ;

@@ -11,7 +11,7 @@
   "why": "Le calculateur fait son travail. Rien ne justifie de gros chantiers ; seulement trois petites corrections et une mesure au chalet."
  },
  "doing": "En route est en ligne. Reste à l'essayer sur un vrai trajet.",
- "headline": "En route est en ligne, avec des onglets pour passer du calculateur à En route, l'auto-complétion des adresses et des bornes à épingler. Le calculateur garde ses réglages.",
+ "headline": "En route est en ligne : tu choisis ta route (la 40 ou la 20), ta destination reste affichée en haut, et les Superchargers Tesla sont dans la liste. Le calculateur garde ses réglages.",
  "resume": [
   "Le calculateur est une page qui calcule sur le téléphone ; rien ne tourne en arrière-plan.",
   "En route : onglet en haut de Recharge. Elle passe par le relais Cloudflare recharge-en-route, qui garde la clé Google.",
@@ -257,6 +257,17 @@
        "result": "Onglets Recharge / En route en haut des deux pages, suggestions d'adresses pendant la saisie, et bornes épinglées affichées sous l'avant et l'après."
       },
       {
+       "id": "r-enroute-route",
+       "title": "Choisir la route et voir les Tesla",
+       "status": "fait",
+       "done_on": "2026-12-21",
+       "owner": "ia",
+       "benefit": "precision",
+       "phase": "amelioration",
+       "effort": "S",
+       "result": "Google proposait la 20 vers Québec : tu choisis maintenant ta route (la 40 passe par Berthierville), et une borne Tesla n'est plus cachée par sa voisine ChargePoint."
+      },
+      {
        "id": "r-enroute-essai",
        "title": "Essayer En route sur un vrai trajet",
        "status": "à faire",
@@ -462,8 +473,8 @@
   }
  ],
  "plan": {
-  "version": 6,
-  "updated_at": "2026-12-21T11:40",
+  "version": 7,
+  "updated_at": "2026-12-21T12:05",
   "updated_by": "Claude",
   "priorities_validated": false,
   "changes": [
@@ -486,10 +497,20 @@
     "version": 6,
     "date": "2026-12-21",
     "summary": "En route : onglets entre les deux pages, auto-complétion des adresses, bornes épinglées."
+   },
+   {
+    "version": 7,
+    "date": "2026-12-21",
+    "summary": "En route : choix de la route, destination en haut, bouton Terminé, Tesla visibles."
    }
   ]
  },
  "history": [
+  {
+   "date": "2026-12-21",
+   "title": "En route : choix de la route, destination en haut, Tesla visibles",
+   "pr": null
+  },
   {
    "date": "2026-12-21",
    "title": "Onglets Recharge / En route, auto-complétion et bornes épinglées",
