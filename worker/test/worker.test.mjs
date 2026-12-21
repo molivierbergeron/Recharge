@@ -61,7 +61,16 @@ test('orderAlongRoute : ordre du tracé, détours écartés', () => {
   assert.deepEqual(out.map((s) => s.id), ['early', 'late']);
 });
 
+test('cutAfter avec plusieurs bornes : coupe après la plus loin', () => {
+  const pts = Array.from({ length: 200 }, (_, i) => [45 + i * 0.01, -73.5]);
+  const one = cutAfter(pts, [[45.5, -73.5]], 10).length;
+  const two = cutAfter(pts, [[45.5, -73.5], [46.2, -73.5]], 10).length;
+  assert.ok(two > one + 50, `${one} ${two}`);
+});
+
 test('parsePoint refuse le n’importe quoi', () => {
+  assert.deepEqual(parsePoint({ placeId: 'ChIJmwAajYu9yEwRrnNso5_zB2A' }), { placeId: 'ChIJmwAajYu9yEwRrnNso5_zB2A' });
+  assert.equal(parsePoint({ placeId: 'x y' }), null);
   assert.deepEqual(parsePoint({ lat: 45.5, lng: -73.6 }), { lat: 45.5, lng: -73.6 });
   assert.deepEqual(parsePoint({ address: ' Québec ' }), { address: 'Québec' });
   assert.equal(parsePoint({ lat: 200, lng: 0 }), null);

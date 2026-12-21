@@ -11,10 +11,10 @@
   "why": "Le calculateur fait son travail. Rien ne justifie de gros chantiers ; seulement trois petites corrections et une mesure au chalet."
  },
  "doing": "En route est en ligne. Reste à l'essayer sur un vrai trajet.",
- "headline": "Nouvelle page En route : en roulant, elle montre les places libres en direct à ta borne prévue et à ses voisines avant et après. Le calculateur ne change pas.",
+ "headline": "En route est en ligne, avec des onglets pour passer du calculateur à En route, l'auto-complétion des adresses et des bornes à épingler. Le calculateur garde ses réglages.",
  "resume": [
   "Le calculateur est une page qui calcule sur le téléphone ; rien ne tourne en arrière-plan.",
-  "En route : engrenage, puis « Ouvrir En route ». Elle passe par le relais Cloudflare recharge-en-route, qui garde la clé Google.",
+  "En route : onglet en haut de Recharge. Elle passe par le relais Cloudflare recharge-en-route, qui garde la clé Google.",
   "Réglages de l'auto : l'engrenage en haut à droite.",
   "À la prochaine charge au chalet : noter le % et les kWh au branchement et au débranchement."
  ],
@@ -246,6 +246,17 @@
        "result": "Tu choisis ta destination puis la borne d'ABRP ; la page montre l'avant, la prévue et l'après avec minutes, places en couleur, km et puissance, relus aux 30 s avec le trafic."
       },
       {
+       "id": "r-enroute-nav",
+       "title": "Onglets, auto-complétion et bornes épinglées",
+       "status": "fait",
+       "done_on": "2026-12-21",
+       "owner": "ia",
+       "benefit": "experience",
+       "phase": "amelioration",
+       "effort": "S",
+       "result": "Onglets Recharge / En route en haut des deux pages, suggestions d'adresses pendant la saisie, et bornes épinglées affichées sous l'avant et l'après."
+      },
+      {
        "id": "r-enroute-essai",
        "title": "Essayer En route sur un vrai trajet",
        "status": "à faire",
@@ -451,8 +462,8 @@
   }
  ],
  "plan": {
-  "version": 5,
-  "updated_at": "2026-12-21T11:20",
+  "version": 6,
+  "updated_at": "2026-12-21T11:40",
   "updated_by": "Claude",
   "priorities_validated": false,
   "changes": [
@@ -470,10 +481,20 @@
     "version": 5,
     "date": "2026-12-21",
     "summary": "Nouvelle page En route (places libres en direct avant, prévue, après) et objectif O4."
+   },
+   {
+    "version": 6,
+    "date": "2026-12-21",
+    "summary": "En route : onglets entre les deux pages, auto-complétion des adresses, bornes épinglées."
    }
   ]
  },
  "history": [
+  {
+   "date": "2026-12-21",
+   "title": "Onglets Recharge / En route, auto-complétion et bornes épinglées",
+   "pr": null
+  },
   {
    "date": "2026-12-21",
    "title": "Page En route en liste fine, lien depuis l'engrenage",

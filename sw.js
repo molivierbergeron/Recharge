@@ -1,10 +1,11 @@
 /* Service worker minimal : l'app doit fonctionner hors ligne une fois installée.
    Bump CACHE à chaque déploiement pour forcer la mise à jour. */
-const CACHE = 'recharge-v7';
+const CACHE = 'recharge-v8';
 
 const ASSETS = [
   './',
   './index.html',
+  './en-route.html',
   './analytics.js',
   './manifest.webmanifest',
   './icon-180.png',

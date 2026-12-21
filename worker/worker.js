@@ -17,13 +17,14 @@
 
 const ROUTES_URL = 'https://routes.googleapis.com/directions/v2:computeRoutes';
 const SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText';
+const AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete';
 const DEFAULT_ORIGIN = 'https://molivierbergeron.github.io';
 const CACHE_SECONDS = 20;
 const TIMEOUT_MS = 15000;
 const MIN_KW = 50;
 const MAX_PAGES = 3;            // au plus 3 pages de 20 bornes par consultation
 const BEYOND_KM = 60;           // on cherche jusqu'à 60 km après la borne prévue
-const PER_MINUTE = 30;          // garde-fou : appels Google par minute et par instance
+const PER_MINUTE = 60;          // garde-fou : appels Google par minute et par instance
 
 // Prises qu'on garde : CCS (la Polestar) et Tesla / NACS (adaptateur dans l'auto).
 export const CCS = ['EV_CONNECTOR_TYPE_CCS_COMBO_1'];
@@ -74,10 +75,16 @@ export function distKm(a, b) {
 // Coupe le trajet un peu après la borne prévue : moins de bornes à trier,
 // donc une seule page de résultats la plupart du temps.
 export function cutAfter(pts, focus, beyondKm = BEYOND_KM) {
-  if (!focus || pts.length < 3) return pts;
-  let best = 0, bestD = Infinity;
-  pts.forEach((p, i) => { const d = distKm(p, focus); if (d < bestD) { bestD = d; best = i; } });
-  if (bestD > 25) return pts;                 // la borne prévue n'est plus sur ce trajet
+  const foci = !focus ? [] : (Array.isArray(focus[0]) ? focus : [focus]);
+  if (!foci.length || pts.length < 3) return pts;
+  // Le point du tracé le plus loin parmi la borne prévue et les bornes épinglées.
+  let best = -1;
+  for (const f of foci) {
+    let at = 0, d0 = Infinity;
+    pts.forEach((p, i) => { const d = distKm(p, f); if (d < d0) { d0 = d; at = i; } });
+    if (d0 > 25) return pts;                  // une borne n'est plus sur ce trajet : on garde tout
+    best = Math.max(best, at);
+  }
   let acc = 0, end = best;
   while (end < pts.length - 1 && acc < beyondKm) { acc += distKm(pts[end], pts[end + 1]); end++; }
   return pts.slice(0, end + 1);
@@ -188,11 +195,13 @@ async function google(url, key, fieldMask, body) {
 function httpError(status, message) { const e = new Error(message); e.status = status; return e; }
 
 const asLatLng = (p) => ({ latitude: p.lat, longitude: p.lng });
+const waypoint = (p) => p.lat != null ? { location: { latLng: asLatLng(p) } }
+  : p.placeId ? { placeId: p.placeId } : { address: p.address };
 
 async function computeRoute(key, origin, destination) {
   const body = {
-    origin: origin.lat != null ? { location: { latLng: asLatLng(origin) } } : { address: origin.address },
-    destination: destination.lat != null ? { location: { latLng: asLatLng(destination) } } : { address: destination.address },
+    origin: waypoint(origin),
+    destination: waypoint(destination),
     travelMode: 'DRIVE',
     routingPreference: 'TRAFFIC_AWARE',
     languageCode: 'fr-CA',
@@ -241,6 +250,20 @@ async function searchAlong(key, polyline, origin, pts) {
   return { stations: orderAlongRoute(dedupe(all), pts), calls };
 }
 
+// Suggestions d'adresses pendant la saisie (Autocomplete, Places API New).
+async function autocomplete(key, q, session, near) {
+  const body = { input: q, languageCode: 'fr', regionCode: 'CA', includedRegionCodes: ['ca', 'us'] };
+  if (session) body.sessionToken = session;
+  if (near) body.locationBias = { circle: { center: asLatLng(near), radius: 50000 } };
+  const data = await google(AUTOCOMPLETE_URL, key,
+    'suggestions.placePrediction.placeId,suggestions.placePrediction.structuredFormat', body);
+  return (data.suggestions || []).map((x) => x.placePrediction).filter(Boolean).slice(0, 5).map((p) => ({
+    placeId: p.placeId,
+    main: p.structuredFormat && p.structuredFormat.mainText ? p.structuredFormat.mainText.text : '',
+    secondary: p.structuredFormat && p.structuredFormat.secondaryText ? p.structuredFormat.secondaryText.text : '',
+  }));
+}
+
 // Recherche simple, sans trajet (pour vérifier une borne précise).
 async function searchText(key, q) {
   const data = await google(SEARCH_URL, key, PLACE_FIELDS.join(','), {
@@ -259,8 +282,11 @@ async function searchText(key, q) {
 //    GET  /api/check?q=borne joliette     (vérification à la main d'une borne)
 //    GET  /api/health
 // ----------------------------------------------------------------------------
+const PLACE_ID = /^[A-Za-z0-9_-]{10,300}$/;
+
 export function parsePoint(p) {
   if (!p || typeof p !== 'object') return null;
+  if (typeof p.placeId === 'string' && PLACE_ID.test(p.placeId)) return { placeId: p.placeId };
   if (typeof p.lat === 'number' && typeof p.lng === 'number' &&
       Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180) return { lat: p.lat, lng: p.lng };
   if (typeof p.address === 'string' && p.address.trim() && p.address.length < 200) return { address: p.address.trim() };
@@ -271,12 +297,14 @@ async function handleRoute(body, key) {
   const origin = parsePoint(body.origin);
   const destination = parsePoint(body.destination);
   if (!origin || !destination) throw httpError(400, 'Il manque la position ou la destination.');
-  const focus = parsePoint(body.focus);
+  // focus : la borne prévue, ou une liste (prévue + épinglées) pour couper le tracé après la plus loin.
+  const foci = (Array.isArray(body.focus) ? body.focus : [body.focus]).slice(0, 12)
+    .map(parsePoint).filter((p) => p && p.lat != null);
   const route = await computeRoute(key, origin, destination);
   const from = origin.lat != null ? origin : route.start;
   if (!from) throw httpError(400, 'Position de départ introuvable.');
   let pts = decodePolyline(route.polyline);
-  if (focus && focus.lat != null) pts = cutAfter(pts, [focus.lat, focus.lng]);
+  if (foci.length) pts = cutAfter(pts, foci.map((f) => [f.lat, f.lng]));
   const { stations, calls } = await searchAlong(key, encodePolyline(pts), from, pts);
   return {
     readAt: new Date().toISOString(),
@@ -327,6 +355,17 @@ export default {
         const q = (url.searchParams.get('q') || '').slice(0, 120);
         if (!q) throw httpError(400, 'Paramètre q manquant.');
         return json({ readAt: new Date().toISOString(), results: await searchText(env.GOOGLE_MAPS_KEY, q) }, 200, h);
+      }
+      if (url.pathname === '/api/autocomplete' && request.method === 'POST') {
+        const text = await request.text();
+        if (text.length > 600) throw httpError(413, 'Demande trop longue.');
+        let body;
+        try { body = JSON.parse(text); } catch { throw httpError(400, 'Demande illisible.'); }
+        const q = typeof body.q === 'string' ? body.q.trim().slice(0, 100) : '';
+        if (q.length < 3) return json({ suggestions: [] }, 200, h);
+        const session = typeof body.session === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.session) ? body.session : null;
+        const near = parsePoint(body.near);
+        return json({ suggestions: await autocomplete(env.GOOGLE_MAPS_KEY, q, session, near && near.lat != null ? near : null) }, 200, h);
       }
       if (url.pathname === '/api/route' && request.method === 'POST') {
         const text = await request.text();
