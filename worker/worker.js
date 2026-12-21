@@ -100,10 +100,20 @@ export function toStation(place, summary) {
   const aggs = (ev.connectorAggregation || []).filter(
     (a) => KEEP.has(a.type) && (a.maxChargeRateKw || 0) >= MIN_KW);
   if (!aggs.length) return null;
-  const total = aggs.reduce((n, a) => n + (a.count || 0), 0);
-  const live = aggs.every((a) => typeof a.availableCount === 'number');
-  const free = live ? aggs.reduce((n, a) => n + a.availableCount, 0) : null;
-  const out = aggs.reduce((n, a) => n + (a.outOfServiceCount || 0), 0);
+  // Google décrit souvent les mêmes bornes Tesla deux fois (prise TESLA et prise NACS) :
+  // pour la famille Tesla, on garde un seul groupe par puissance (le plus grand).
+  const groups = [];
+  for (const a of aggs) {
+    if (!TESLA.includes(a.type)) { groups.push(a); continue; }
+    const kwKey = Math.round(a.maxChargeRateKw || 0);
+    const twin = groups.find((g) => g.tesla && g.kwKey === kwKey);
+    if (!twin) groups.push({ ...a, tesla: true, kwKey });
+    else if ((a.count || 0) > (twin.count || 0) || (twin.availableCount == null && a.availableCount != null)) Object.assign(twin, a);
+  }
+  const total = groups.reduce((n, a) => n + (a.count || 0), 0);
+  const live = groups.every((a) => typeof a.availableCount === 'number');
+  const free = live ? groups.reduce((n, a) => n + a.availableCount, 0) : null;
+  const out = groups.reduce((n, a) => n + (a.outOfServiceCount || 0), 0);
   const times = aggs.map((a) => a.availabilityLastUpdateTime).filter(Boolean).sort();
   const kw = Math.max(...aggs.map((a) => a.maxChargeRateKw || 0));
   const teslaOnly = aggs.every((a) => TESLA.includes(a.type));
@@ -198,7 +208,18 @@ const asLatLng = (p) => ({ latitude: p.lat, longitude: p.lng });
 const waypoint = (p) => p.lat != null ? { location: { latLng: asLatLng(p) } }
   : p.placeId ? { placeId: p.placeId } : { address: p.address };
 
-async function computeRoute(key, origin, destination) {
+// Point à mi-chemin du tracé : il sert à « garder » une route choisie (via) aux relectures.
+export function midpoint(pts) {
+  if (pts.length < 2) return pts[0] || null;
+  let total = 0; const seg = [];
+  for (let i = 0; i < pts.length - 1; i++) { const d = distKm(pts[i], pts[i + 1]); seg.push(d); total += d; }
+  let acc = 0;
+  for (let i = 0; i < seg.length; i++) { acc += seg[i]; if (acc >= total / 2) return pts[i + 1]; }
+  return pts[pts.length - 1];
+}
+
+// via : un point de passage qui fixe la route choisie. Sans via, Google propose ses variantes.
+async function computeRoute(key, origin, destination, via, alternatives) {
   const body = {
     origin: waypoint(origin),
     destination: waypoint(destination),
@@ -207,17 +228,26 @@ async function computeRoute(key, origin, destination) {
     languageCode: 'fr-CA',
     regionCode: 'CA',
   };
+  if (via) body.intermediates = [{ via: true, location: { latLng: asLatLng(via) } }];
+  else if (alternatives) body.computeAlternativeRoutes = true;
   const data = await google(ROUTES_URL, key,
-    'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.startLocation', body);
-  const route = data.routes && data.routes[0];
-  if (!route) throw httpError(404, 'Google ne trouve pas de trajet vers cette destination.');
-  const start = route.legs && route.legs[0] && route.legs[0].startLocation && route.legs[0].startLocation.latLng;
-  return {
-    polyline: route.polyline.encodedPolyline,
-    minutes: Math.round(seconds(route.duration) / 60),
-    km: Math.round((route.distanceMeters || 0) / 1000),
-    start: start ? { lat: start.latitude, lng: start.longitude } : null,
-  };
+    'routes.description,routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline,routes.legs.startLocation', body);
+  const routes = (data.routes || []).map((route) => {
+    const leg0 = route.legs && route.legs[0];
+    const start = leg0 && leg0.startLocation && leg0.startLocation.latLng;
+    const pts = decodePolyline(route.polyline.encodedPolyline);
+    const mid = midpoint(pts);
+    return {
+      polyline: route.polyline.encodedPolyline,
+      label: route.description || '',
+      minutes: Math.round(seconds(route.duration) / 60),
+      km: Math.round((route.distanceMeters || 0) / 1000),
+      start: start ? { lat: start.latitude, lng: start.longitude } : null,
+      via: mid ? { lat: +mid[0].toFixed(5), lng: +mid[1].toFixed(5) } : null,
+    };
+  });
+  if (!routes.length) throw httpError(404, 'Google ne trouve pas de trajet vers cette destination.');
+  return routes;
 }
 
 const PLACE_FIELDS = [
@@ -300,7 +330,9 @@ async function handleRoute(body, key) {
   // focus : la borne prévue, ou une liste (prévue + épinglées) pour couper le tracé après la plus loin.
   const foci = (Array.isArray(body.focus) ? body.focus : [body.focus]).slice(0, 12)
     .map(parsePoint).filter((p) => p && p.lat != null);
-  const route = await computeRoute(key, origin, destination);
+  const via = parsePoint(body.via);
+  const routes = await computeRoute(key, origin, destination, via && via.lat != null ? via : null, body.alternatives === true);
+  const route = routes[0];
   const from = origin.lat != null ? origin : route.start;
   if (!from) throw httpError(400, 'Position de départ introuvable.');
   let pts = decodePolyline(route.polyline);
@@ -308,7 +340,8 @@ async function handleRoute(body, key) {
   const { stations, calls } = await searchAlong(key, encodePolyline(pts), from, pts);
   return {
     readAt: new Date().toISOString(),
-    trip: { minutes: route.minutes, km: route.km },
+    trip: { minutes: route.minutes, km: route.km, label: route.label },
+    routes: routes.map((r) => ({ label: r.label, minutes: r.minutes, km: r.km, via: r.via })),
     stations,
     googleCalls: calls + 1,
   };
@@ -374,7 +407,7 @@ export default {
         try { body = JSON.parse(text); } catch { throw httpError(400, 'Demande illisible.'); }
         // Cache de 20 s : position arrondie à ~100 m, même destination, même borne prévue.
         const round = (p) => p && p.lat != null ? { lat: +p.lat.toFixed(3), lng: +p.lng.toFixed(3) } : p;
-        const keyText = JSON.stringify({ o: round(body.origin), d: body.destination, f: round(body.focus) });
+        const keyText = JSON.stringify({ o: round(body.origin), d: body.destination, f: body.focus, v: body.via, a: body.alternatives === true });
         const cacheKey = new Request('https://cache.recharge-en-route/' + (await sha(keyText)));
         const cache = caches.default;
         const hit = await cache.match(cacheKey);

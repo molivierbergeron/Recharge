@@ -1,7 +1,7 @@
 // Tests du relais : node --test worker/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decodePolyline, encodePolyline, cutAfter, toStation, dedupe, orderAlongRoute, parsePoint } from '../worker.js';
+import { decodePolyline, encodePolyline, cutAfter, toStation, dedupe, orderAlongRoute, parsePoint, midpoint } from '../worker.js';
 
 test('polyligne : exemple officiel de Google', () => {
   const pts = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
@@ -42,6 +42,19 @@ test('toStation : borne lente ou sans CCS écartée; Tesla marquée NACS', () =>
   assert.equal(toStation(place([{ type: 'EV_CONNECTOR_TYPE_CCS_COMBO_1', maxChargeRateKw: 24, count: 2 }])), null);
   const t = toStation(place([{ type: 'EV_CONNECTOR_TYPE_TESLA', maxChargeRateKw: 250, count: 8, availableCount: 8 }]));
   assert.equal(t.nacs, true);
+});
+
+test('toStation : bornes Tesla décrites deux fois (TESLA et NACS) comptées une fois', () => {
+  const s = toStation(place([
+    { type: 'EV_CONNECTOR_TYPE_TESLA', maxChargeRateKw: 250, count: 8 },
+    { type: 'EV_CONNECTOR_TYPE_NACS', maxChargeRateKw: 250, count: 8, availableCount: 5 },
+  ]));
+  assert.equal(s.total, 8); assert.equal(s.free, 5); assert.equal(s.nacs, true);
+});
+
+test('midpoint tombe au milieu du tracé', () => {
+  const pts = Array.from({ length: 101 }, (_, i) => [45 + i * 0.01, -73]);
+  assert.ok(Math.abs(midpoint(pts)[0] - 45.5) < 0.02);
 });
 
 test('dedupe garde la fiche en direct et ordre selon la route', () => {

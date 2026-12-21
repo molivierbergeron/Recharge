@@ -96,6 +96,14 @@
   .pin[aria-pressed=true]{color:var(--ink)}
   .unpin{appearance:none;border:0;background:none;padding:4px 0;margin-top:6px;font-size:12px;color:var(--faint);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
   .tag{font-size:11px;color:var(--muted);letter-spacing:.06em}
+  .dest{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px;font-size:15px}
+  .dest b{font-weight:600}
+  .dest .link{padding:0;white-space:nowrap}
+  .routes{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+  .routes .chip{padding:8px 12px;font-size:13px}
+  .donebar{position:sticky;top:0;z-index:4;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+  .donebar span{font-size:13px;color:var(--muted)}
+  .done{appearance:none;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:10px 18px;font-size:14px;cursor:pointer}
 
   /* ---------- auto-complétion ---------- */
   .ac{position:relative}
@@ -129,6 +137,8 @@
     </button>
   </header>
 
+  <p class="dest" id="destLine" hidden><span>Vers <b id="destName"></b></span><button class="link" id="destChange" type="button">Changer de destination</button></p>
+
   <!-- 1. Destination -->
   <section id="stepDest" hidden>
     <p class="lbl">Où vas-tu?</p>
@@ -161,8 +171,10 @@
 
   <!-- 2. Choix de la borne prévue -->
   <section id="stepPick" hidden>
+    <div class="donebar" id="doneBar" hidden><span>Touche le marqueur pour épingler ou retirer</span><button class="done" id="pickDoneTop" type="button">Terminé</button></div>
     <p class="lbl">Touche la borne prévue par ABRP</p>
     <p class="trip" id="pickTrip"></p>
+    <div class="routes" id="routes"></div>
     <p class="note">Le marqueur à droite épingle une borne : elle s’affiche sous l’avant et l’après.</p>
     <div id="pickList"></div>
     <div class="links">
@@ -207,7 +219,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- état gardé sur le téléphone (jamais la position) ----------
-let S = { dest: null, chalet: '', planned: null, pins: {} };
+let S = { dest: null, chalet: '', planned: null, pins: {}, via: null, viaLabel: '' };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
 if (!S.pins || typeof S.pins !== 'object') S.pins = {};
@@ -258,6 +270,30 @@ function dur(min) {
 // ---------- rendu ----------
 function show(step) {
   for (const id of ['stepDest', 'stepPick', 'stepWatch']) $(id).hidden = id !== step;
+  $('destLine').hidden = step === 'stepDest' || !S.dest;
+  if (S.dest) $('destName').textContent = S.dest.label;
+}
+
+// Choix de la route : Google propose ses variantes; celle touchée est gardée par un point de passage.
+function renderRoutes(data) {
+  const box = $('routes');
+  const tripTxt = (r) => `${r.label ? 'Par ' + esc(r.label) + ' · ' : ''}${dur(r.minutes).replace(/<[^>]+>/g, ' ').trim()}`;
+  if (S.via) {
+    box.innerHTML = `<button class="chip" type="button" aria-pressed="true">${tripTxt(data.trip)}</button>
+      <button class="link" type="button" id="routeReset">Autre route</button>`;
+    $('routeReset').addEventListener('click', () => { S.via = null; S.viaLabel = ''; save(); load('pick'); });
+    return;
+  }
+  const routes = data.routes || [];
+  if (routes.length < 2) { box.innerHTML = ''; return; }
+  box.innerHTML = routes.map((r, i) => `<button class="chip" type="button" data-i="${i}" aria-pressed="${i === 0}">${tripTxt(r)}</button>`).join('');
+  box.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    const r = routes[+b.dataset.i];
+    if (+b.dataset.i === 0 && !S.via) return;
+    S.via = r.via; S.viaLabel = r.label; save();
+    $('pickList').innerHTML = '<p class="note">Je cherche les bornes sur cette route…</p>';
+    load('pick');
+  }));
 }
 function message(text) { $('msg').hidden = !text; $('msg').textContent = text || ''; }
 
@@ -335,7 +371,7 @@ let lastResponse = null;
 function renderWatch(data) {
   lastResponse = data;
   const nb = neighbours(data.stations, S.planned && S.planned.id);
-  const trip = `Trajet restant : ${dur(data.trip.minutes).replace(/<[^>]+>/g, ' ').trim()} · ${data.trip.km} km`;
+  const trip = `Trajet restant : ${dur(data.trip.minutes).replace(/<[^>]+>/g, ' ').trim()} · ${data.trip.km} km${data.trip.label ? ' · par ' + data.trip.label : ''}`;
   $('watchTrip').textContent = trip;
   if (!nb) {
     lastData = { shown: [] };
@@ -364,7 +400,9 @@ function renderWatch(data) {
 }
 
 function renderPick(data) {
-  $('pickTrip').textContent = `${S.dest.label} · ${dur(data.trip.minutes).replace(/<[^>]+>/g, ' ').trim()} · ${data.trip.km} km · ${data.stations.length} bornes rapides`;
+  renderRoutes(data);
+  $('doneBar').hidden = !(S.planned && S.planned.id);
+  $('pickTrip').textContent = `${data.trip.km} km · ${data.stations.length} bornes rapides sur cette route`;
   if (!data.stations.length) { $('pickList').innerHTML = '<p class="note">Aucune borne rapide trouvée sur ce trajet.</p>'; return; }
   const plannedId = S.planned && S.planned.id;
   const PIN = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 3l6 6-3 1-3 3 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 3-3z"/></svg>';
@@ -425,6 +463,7 @@ async function load(mode) {
     const destination = S.dest.placeId ? { placeId: S.dest.placeId }
       : S.dest.lat != null ? { lat: S.dest.lat, lng: S.dest.lng } : { address: S.dest.address };
     const body = { origin, destination };
+    if (S.via) body.via = S.via; else if (mode === 'pick') body.alternatives = true;
     if (mode === 'watch' && S.planned && S.planned.lat != null) {
       // On coupe le tracé après la plus loin des bornes suivies (prévue et épinglées).
       body.focus = [S.planned].concat(pinsHere()).filter((p) => p.lat != null).map((p) => ({ lat: p.lat, lng: p.lng }));
@@ -472,7 +511,7 @@ function favs() {
   }));
 }
 function setDest(d) {
-  S.dest = d; S.planned = null; save();
+  S.dest = d; S.planned = null; S.via = null; S.viaLabel = ''; save();
   $('destAc').hidden = true; $('chaletAc').hidden = true;
   show('stepPick');
   $('pickList').innerHTML = '<p class="note">Je cherche les bornes rapides sur ton trajet…</p>';
@@ -529,6 +568,8 @@ $('changeDest').addEventListener('click', () => { clearInterval(timer); show('st
 $('changePlanned').addEventListener('click', () => { clearInterval(timer); show('stepPick'); load('pick'); });
 $('editPins').addEventListener('click', () => { clearInterval(timer); show('stepPick'); load('pick'); });
 $('pickDone').addEventListener('click', () => { show('stepWatch'); load('watch'); schedule(); });
+$('pickDoneTop').addEventListener('click', () => { show('stepWatch'); load('watch'); schedule(); });
+$('destChange').addEventListener('click', () => { clearInterval(timer); show('stepDest'); });
 $('btnRefresh').addEventListener('click', () => { const m = currentMode(); if (m) load(m); });
 
 document.addEventListener('visibilitychange', () => {
