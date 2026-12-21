@@ -4,16 +4,17 @@
  "repo": "Recharge",
  "name": "Recharge",
  "one_liner": "Dit dans combien de temps la Polestar sera chargée et à quelle heure revenir la chercher.",
- "status": "au ralenti",
- "version": "Page unique (31 juillet)",
+ "status": "actif",
+ "version": "Calculateur (31 juillet) + En route (21 déc.)",
  "posture": {
   "verdict": "Entretenir",
   "why": "Le calculateur fait son travail. Rien ne justifie de gros chantiers ; seulement trois petites corrections et une mesure au chalet."
  },
- "doing": "Rien en cours. Une heure d'IA suffit pour corriger les trois défauts connus.",
- "headline": "Stable depuis le 31 juillet. Un défaut sérieux : si le calcul plante, la page garde l'ancien chiffre, qui a l'air juste. La charge lente (maison, chalet) n'a jamais été mesurée.",
+ "doing": "En route est en ligne. Reste à l'essayer sur un vrai trajet.",
+ "headline": "Nouvelle page En route : en roulant, elle montre les places libres en direct à ta borne prévue et à ses voisines avant et après. Le calculateur ne change pas.",
  "resume": [
-  "C'est une page qui calcule sur le téléphone ; rien ne tourne en arrière-plan.",
+  "Le calculateur est une page qui calcule sur le téléphone ; rien ne tourne en arrière-plan.",
+  "En route : engrenage, puis « Ouvrir En route ». Elle passe par le relais Cloudflare recharge-en-route, qui garde la clé Google.",
   "Réglages de l'auto : l'engrenage en haut à droite.",
   "À la prochaine charge au chalet : noter le % et les kWh au branchement et au débranchement."
  ],
@@ -21,6 +22,11 @@
   {
    "label": "Ouvrir Recharge",
    "url": "https://molivierbergeron.github.io/Recharge/",
+   "kind": "app"
+  },
+  {
+   "label": "Ouvrir En route",
+   "url": "https://molivierbergeron.github.io/Recharge/en-route.html",
    "kind": "app"
   },
   {
@@ -201,9 +207,78 @@
      ]
     }
    ]
+  },
+  {
+   "id": "O4",
+   "title": "Savoir en roulant où il y a une place",
+   "why": "Arriver à une borne pleine coûte plus cher que vingt minutes de détour plus tôt.",
+   "benefit": "experience",
+   "measure": "La borne choisie avait de la place à l'arrivée",
+   "now": "Page en ligne, testée sur Joliette et Montréal → Québec",
+   "target": "Un vrai trajet sans surprise à la borne",
+   "strategies": [
+    {
+     "id": "O4.S1",
+     "title": "Page En route à part du calculateur",
+     "why": "Garder le calculateur sans réseau ni secret.",
+     "state": "active",
+     "initiatives": [
+      {
+       "id": "r-enroute-test",
+       "title": "Vérifier que Google donne la dispo en direct",
+       "status": "fait",
+       "done_on": "2026-12-21",
+       "owner": "ia",
+       "benefit": "precision",
+       "phase": "amelioration",
+       "effort": "XS",
+       "result": "Joliette : l'API montre exactement les places de l'appli Maps (Samuel-Racine 4 sur 4 à 180 kW, Beaudry 2 sur 4). Electrify Canada n'a pas de direct."
+      },
+      {
+       "id": "r-enroute",
+       "title": "Page En route en liste fine",
+       "status": "fait",
+       "done_on": "2026-12-21",
+       "owner": "ia",
+       "benefit": "experience",
+       "phase": "amelioration",
+       "effort": "M",
+       "result": "Tu choisis ta destination puis la borne d'ABRP ; la page montre l'avant, la prévue et l'après avec minutes, places en couleur, km et puissance, relus aux 30 s avec le trafic."
+      },
+      {
+       "id": "r-enroute-essai",
+       "title": "Essayer En route sur un vrai trajet",
+       "status": "à faire",
+       "owner": "marco",
+       "benefit": "precision",
+       "phase": "amelioration",
+       "effort": "S",
+       "detail": "Autoriser la position pour la page dans Safari, puis noter si la borne choisie avait vraiment de la place à l'arrivée."
+      },
+      {
+       "id": "r-enroute-plus-tot",
+       "title": "Chercher une borne encore plus tôt",
+       "status": "à faire",
+       "owner": "ia",
+       "benefit": "experience",
+       "phase": "amelioration",
+       "effort": "XS",
+       "detail": "Après l'essai : si l'avant est pleine aussi, montrer la suivante plus tôt sur le tracé."
+      }
+     ]
+    }
+   ]
   }
  ],
- "decisions": [],
+ "decisions": [
+  {
+   "id": "r-d-enroute",
+   "title": "En route vit à part, avec son propre relais",
+   "date": "2026-12-21",
+   "decided": "Page en-route.html et relais Cloudflare recharge-en-route ; le calculateur reste sans réseau ni secret.",
+   "by": "marco"
+  }
+ ],
  "packages": [
   {
    "id": "r-p-menage",
@@ -278,9 +353,9 @@
   }
  ],
  "next": {
-  "type": "package",
-  "ref": "r-p-menage",
-  "why": "Une session d'IA règle le seul risque sérieux et la plus grosse friction."
+  "type": "toi",
+  "ref": "r-enroute-essai",
+  "why": "Seul un vrai trajet dit si les places affichées tiennent jusqu'à ton arrivée."
  },
  "chain": [
   {
@@ -376,8 +451,8 @@
   }
  ],
  "plan": {
-  "version": 4,
-  "updated_at": "2026-09-28T01:00",
+  "version": 5,
+  "updated_at": "2026-12-21T11:20",
   "updated_by": "Claude",
   "priorities_validated": false,
   "changes": [
@@ -390,10 +465,25 @@
     "version": 4,
     "date": "2026-09-28",
     "summary": "Chaîne de valeur et évolutions majeures en séquence (maintenant, ensuite, plus tard)."
+   },
+   {
+    "version": 5,
+    "date": "2026-12-21",
+    "summary": "Nouvelle page En route (places libres en direct avant, prévue, après) et objectif O4."
    }
   ]
  },
  "history": [
+  {
+   "date": "2026-12-21",
+   "title": "Page En route en liste fine, lien depuis l'engrenage",
+   "pr": null
+  },
+  {
+   "date": "2026-12-21",
+   "title": "Relais En route : trajet Google et bornes rapides en direct",
+   "pr": null
+  },
   {
    "date": "2026-08-08",
    "title": "Corriger la date de l'audit : 8 août, pas 2 août",
@@ -460,9 +550,9 @@
    "subject": "Mesure d'audience GoatCounter"
   },
   "last_human_commit": {
-   "sha": "2b1c1a6",
-   "date": "2026-09-05",
-   "subject": "Mesure d'audience GoatCounter"
+   "sha": "0f3e1b5",
+   "date": "2026-12-21",
+   "subject": "Page En route en liste fine, lien depuis l'engrenage"
   },
   "commits_30d": 1,
   "human_commits_30d": 1,

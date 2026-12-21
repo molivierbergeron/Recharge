@@ -325,7 +325,7 @@ async function load(mode) {
     const body = { origin, destination: S.dest.lat != null ? { lat: S.dest.lat, lng: S.dest.lng } : { address: S.dest.address } };
     if (mode === 'watch' && S.planned && S.planned.lat != null) body.focus = { lat: S.planned.lat, lng: S.planned.lng };
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 20000);
+    const t = setTimeout(() => ctrl.abort(), 30000);
     const r = await fetch(RELAY + '/api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
     clearTimeout(t);
     const data = await r.json().catch(() => ({}));

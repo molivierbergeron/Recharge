@@ -135,6 +135,20 @@ nouvelle version apparaît au chargement suivant. Pour qu'elle s'applique imméd
 | `manifest.webmanifest` | Métadonnées d'installation |
 | `icon-*.png` | Icônes d'écran d'accueil |
 | `.github/workflows/pages.yml` | Publication sur `gh-pages` |
+| `en-route.html` | Page En route : places libres en direct avant, à et après la borne prévue |
+| `worker/worker.js` | Relais Cloudflare `recharge-en-route` (garde la clé Google) ; tests : `cd worker && npm test` |
+
+## En route
+
+Page à part (`en-route.html`, lien dans l'engrenage). Tu touches ta destination, puis la borne
+qu'ABRP propose ; la page montre l'avant, la prévue et l'après : minutes et km depuis ta position
+(avec le trafic), places libres sur le total (rouge à 0, jaune à 1 ou 2, vert au-delà, gris sans
+données en direct), puissance et nom. Relecture à l'ouverture, toutes les 30 s et avec Actualiser.
+
+Données : Google Places API (New), champ `evChargeOptions`, recherche le long du trajet de Routes
+API. Le relais Cloudflare `recharge-en-route` garde la clé dans le secret `GOOGLE_MAPS_KEY` ;
+elle n'est jamais dans ce dépôt. Pour le mettre à jour : Cloudflare → Workers → recharge-en-route
+→ Edit code, coller `worker/worker.js`, Deploy. La position sert au calcul et n'est pas enregistrée.
 
 ## Suite
 
