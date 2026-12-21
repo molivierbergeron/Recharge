@@ -285,11 +285,14 @@ function renderRoutes(data) {
     return;
   }
   const routes = data.routes || [];
+  // On fige tout de suite la route affichée : sans ça, Google peut proposer l'autre
+  // à la relecture suivante et la borne prévue disparaîtrait.
+  if (routes[0] && routes[0].via) { S.via = routes[0].via; S.viaLabel = routes[0].label; save(); }
   if (routes.length < 2) { box.innerHTML = ''; return; }
   box.innerHTML = routes.map((r, i) => `<button class="chip" type="button" data-i="${i}" aria-pressed="${i === 0}">${tripTxt(r)}</button>`).join('');
   box.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
     const r = routes[+b.dataset.i];
-    if (+b.dataset.i === 0 && !S.via) return;
+    if (+b.dataset.i === 0) return;
     S.via = r.via; S.viaLabel = r.label; save();
     $('pickList').innerHTML = '<p class="note">Je cherche les bornes sur cette route…</p>';
     load('pick');
