@@ -264,6 +264,10 @@ function message(text) { $('msg').hidden = !text; $('msg').textContent = text ||
 function placesHtml(s) {
   const lv = level(s);
   if (lv === 'u') return `<div class="places u"><div class="n">inconnu</div><div class="t">${s.total} bornes · pas de direct</div></div>`;
+  // Toutes en panne : ce n'est pas « complet », la borne est hors service.
+  if (s.free === 0 && s.out && s.out >= s.total) {
+    return `<div class="places r"><div class="n">0<span>/${s.total}</span></div><div class="t">toutes en panne</div></div>`;
+  }
   const out = s.out ? ` · ${s.out} en panne` : '';
   return `<div class="places ${lv}"><div class="n">${s.free}<span>/${s.total}</span></div><div class="t">${s.free === 0 ? 'complet' : (s.free === 1 ? 'libre' : 'libres')}${out}</div></div>`;
 }
