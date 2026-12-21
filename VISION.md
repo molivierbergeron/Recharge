@@ -2,6 +2,8 @@
 
 *Audit du 8 août 2026, sur le commit `4e2dfac`. Ce fichier est une photographie horodatée : il n'est pas mis à jour après coup.*
 
+> **Exception assumée (21 décembre 2026) : la page « En route ».** Elle contredit deux promesses ci-dessous (« ne jamais cartographier les bornes », « aucun secret, aucun backend ») pour une seule raison : savoir en roulant si la borne rapide prévue a une place libre. Elle vit à part (`en-route.html`) avec son propre relais Cloudflare (`worker/`) qui garde la clé Google. Le calculateur (`index.html`) reste sans réseau ni secret et fonctionne hors ligne.
+
 ---
 
 ## 1. Vision produit

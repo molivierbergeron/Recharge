@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<title>En route — Recharge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Places libres en direct aux bornes rapides avant, pendant et après l'arrêt prévu">
+<meta name="theme-color" content="#FAFAF8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="En route">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<!--
+  Page « En route » : exception assumée au VISION.md de Recharge (voir ce fichier).
+  Seule cette page parle au relais Cloudflare ; le calculateur (index.html) reste
+  sans réseau ni secret. La clé Google vit uniquement dans le relais.
+-->
+<style>
+  :root{
+    --bg:#FAFAF8; --ink:#1A1A1A; --muted:#6E6E68; --faint:#9A9A93;
+    --line:#E4E4DE; --line-strong:#CFCFC7; --accent:#FF7A00; --tint:#F1F1EC;
+    --red:#D23F3F; --yellow:#C99400; --yellow-band:#F2C230; --green:#23955A; --grey:#A8A8A0;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg)}
+  body{
+    color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;
+    font-weight:300;font-size:16px;line-height:1.45;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:0 20px 48px}
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:28px 0 16px}
+  .brand{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+  .brand small{display:block;font-size:12px;font-weight:300;letter-spacing:.02em;text-transform:none;color:var(--muted);margin-top:4px}
+  .brand small.stale{color:var(--accent)}
+  .back{font-size:13px;color:var(--faint);text-decoration:none;padding:4px 0}
+  button{font:inherit;color:inherit}
+  .refresh{
+    appearance:none;border:1px solid var(--line-strong);background:transparent;padding:8px 12px;
+    font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap
+  }
+  .refresh:active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .refresh svg{width:14px;height:14px}
+  .refresh.spin svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .lbl{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:20px 0 10px}
+  .trip{font-size:13px;color:var(--muted);margin:0 0 4px}
+
+  /* ---------- liste fine ---------- */
+  .list{border-top:1px solid var(--line)}
+  .row{
+    display:grid;grid-template-columns:4px 1fr auto;column-gap:14px;align-items:stretch;
+    padding:14px 12px 14px 0;border-bottom:1px solid var(--line);transition:opacity .2s;
+  }
+  .row.planned{background:var(--tint)}
+  .band{border-radius:2px;background:var(--grey)}
+  .band.r{background:var(--red)} .band.y{background:var(--yellow-band)} .band.g{background:var(--green)}
+  .role{font-size:11px;letter-spacing:.06em;color:var(--faint);margin-bottom:2px}
+  .role b{font-weight:600;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  .main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .min{font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1.05}
+  .min span{font-size:16px;font-weight:400;margin-left:2px;letter-spacing:0}
+  .km{font-size:15px;color:var(--muted)}
+  .sub{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.35}
+  .sub b{font-weight:600;color:var(--ink)}
+  .places{text-align:right;align-self:center;min-width:84px}
+  .places .n{font-size:30px;font-weight:600;line-height:1;letter-spacing:-.02em}
+  .places .n span{font-size:16px;font-weight:400;color:var(--muted);letter-spacing:0}
+  .places .t{font-size:12px;color:var(--muted);margin-top:4px}
+  .places.r .n{color:var(--red)} .places.y .n{color:var(--yellow)} .places.g .n{color:var(--green)} .places.u .n{color:var(--grey);font-size:18px}
+  .updating .row{opacity:.45}
+
+  .links{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px}
+  .link{appearance:none;border:0;background:none;padding:6px 0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:14px;cursor:pointer}
+  .note{font-size:13px;color:var(--muted);margin:12px 0}
+  .note.warn{color:var(--accent)}
+  .msg{padding:16px;border:1px solid var(--line-strong);font-size:14px;margin:16px 0}
+
+  /* ---------- choix de destination et de borne ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{appearance:none;border:1px solid var(--line-strong);background:transparent;padding:12px 16px;font-size:15px;cursor:pointer}
+  .chip:active,.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .field{display:flex;gap:8px;margin-top:12px}
+  .field input{flex:1;min-width:0;border:1px solid var(--line-strong);background:#fff;padding:12px;font:inherit;font-size:16px;border-radius:0}
+  .go{appearance:none;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 16px;cursor:pointer}
+  .pick{display:grid;grid-template-columns:4px 1fr auto;column-gap:14px;width:100%;text-align:left;appearance:none;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 12px 12px 0;cursor:pointer}
+  .pick:active{background:var(--tint)}
+  .pick .min{font-size:22px}
+  [hidden]{display:none!important}
+  .foot{margin-top:32px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <a class="back" href="./">← Recharge</a>
+      <div class="brand" style="margin-top:8px">En route<small id="age">—</small></div>
+    </div>
+    <button class="refresh" id="btnRefresh" type="button" aria-label="Actualiser maintenant">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+      Actualiser
+    </button>
+  </header>
+
+  <!-- 1. Destination -->
+  <section id="stepDest" hidden>
+    <p class="lbl">Où vas-tu?</p>
+    <div class="chips" id="favs"></div>
+    <div class="field">
+      <input id="destInput" type="text" placeholder="Autre destination (ville ou adresse)" autocomplete="off" enterkeyhint="go">
+      <button class="go" id="destGo" type="button">OK</button>
+    </div>
+    <div id="chaletSetup" hidden>
+      <p class="note">Adresse du chalet, gardée sur ce téléphone seulement :</p>
+      <div class="field">
+        <input id="chaletInput" type="text" placeholder="Adresse ou ville du chalet" autocomplete="off" enterkeyhint="done">
+        <button class="go" id="chaletGo" type="button">OK</button>
+      </div>
+    </div>
+    <div id="manualOrigin" hidden>
+      <p class="note">Position non disponible. Où es-tu en ce moment?</p>
+      <div class="field">
+        <input id="originInput" type="text" placeholder="Ville où tu es" autocomplete="off" enterkeyhint="go">
+        <button class="go" id="originGo" type="button">OK</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Choix de la borne prévue -->
+  <section id="stepPick" hidden>
+    <p class="lbl">Touche la borne prévue par ABRP</p>
+    <p class="trip" id="pickTrip"></p>
+    <div id="pickList"></div>
+    <div class="links"><button class="link" id="pickBack" type="button">Changer de destination</button></div>
+  </section>
+
+  <!-- 3. Liste fine : avant, prévue, après -->
+  <section id="stepWatch" hidden>
+    <p class="trip" id="watchTrip"></p>
+    <div class="list" id="watchList"></div>
+    <p class="note" id="watchNote" hidden></p>
+    <div class="links">
+      <button class="link" id="changePlanned" type="button">Changer de borne prévue</button>
+      <button class="link" id="changeDest" type="button">Changer de destination</button>
+    </div>
+  </section>
+
+  <div class="msg" id="msg" hidden></div>
+
+  <p class="foot">
+    Places libres et minutes lues chez Google (avec le trafic), relues toutes les 30 secondes tant que la page est à l’écran.
+    Ta position sert au calcul et n’est pas enregistrée. Bornes 50 kW et plus, prise CCS ou Tesla (adaptateur).
+  </p>
+</div>
+
+<script>
+"use strict";
+const RELAY = 'https://recharge-en-route.mo-bergeron.workers.dev';
+const REFRESH_MS = 30000;
+const STALE_MIN = 5;          // au-delà, la donnée de Google passe en orange
+const BEFORE_GAP_MIN = 5;     // l'arrêt « avant » doit être au moins 5 min plus tôt
+const STORE = 'recharge-enroute-v1';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- état gardé sur le téléphone (jamais la position) ----------
+let S = { dest: null, chalet: '', planned: null };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
+
+let lastData = null, lastReadAt = 0, timer = null, busy = false, manualOrigin = null;
+
+// ---------- fonctions pures (testées dans worker/test) ----------
+function level(s) {
+  if (s.free == null) return 'u';
+  if (s.free === 0) return 'r';
+  if (s.free <= 2) return 'y';
+  return 'g';
+}
+// Avant / prévue / après à partir de la liste triée dans l'ordre de la route.
+function neighbours(stations, plannedId) {
+  const i = stations.findIndex((s) => s.id === plannedId);
+  if (i < 0) return null;
+  const p = stations[i];
+  let before = null;
+  for (let j = i - 1; j >= 0; j--) {
+    if (stations[j].minutes != null && p.minutes != null && stations[j].minutes <= p.minutes - BEFORE_GAP_MIN) { before = stations[j]; break; }
+  }
+  const after = stations.slice(i + 1).find((s) => s.minutes == null || p.minutes == null || s.minutes > p.minutes) || null;
+  return { before, planned: p, after };
+}
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + ' s';
+  const m = Math.round(s / 60);
+  return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
+}
+function dur(min) {
+  if (min == null) return '—';
+  if (min < 60) return min + '<span>min</span>';
+  return Math.floor(min / 60) + '<span>h</span>' + String(min % 60).padStart(2, '0');
+}
+
+// ---------- rendu ----------
+function show(step) {
+  for (const id of ['stepDest', 'stepPick', 'stepWatch']) $(id).hidden = id !== step;
+}
+function message(text) { $('msg').hidden = !text; $('msg').textContent = text || ''; }
+
+function placesHtml(s) {
+  const lv = level(s);
+  if (lv === 'u') return `<div class="places u"><div class="n">inconnu</div><div class="t">${s.total} bornes · pas de direct</div></div>`;
+  const out = s.out ? ` · ${s.out} en panne` : '';
+  return `<div class="places ${lv}"><div class="n">${s.free}<span>/${s.total}</span></div><div class="t">${s.free === 0 ? 'complet' : (s.free === 1 ? 'libre' : 'libres')}${out}</div></div>`;
+}
+function rowHtml(s, role, gap, cls) {
+  const plug = s.nacs ? ' · NACS, adaptateur' : '';
+  return `<div class="row ${cls || ''}">
+    <div class="band ${level(s)}"></div>
+    <div>
+      <div class="role"><b>${role}</b>${gap ? ' · ' + gap : ''}</div>
+      <div class="main"><span class="min">${dur(s.minutes)}</span><span class="km">${s.km != null ? s.km.toLocaleString('fr-CA') + ' km' : ''}</span></div>
+      <div class="sub"><b>${s.kw} kW</b> · ${esc(s.name)}${plug}<br>${esc(s.address)}</div>
+    </div>
+    ${placesHtml(s)}
+  </div>`;
+}
+
+function renderAge() {
+  if (!lastData) { $('age').textContent = '—'; return; }
+  const read = 'lu il y a ' + ago(Date.now() - lastReadAt);
+  const times = lastData.shown.map((s) => s.updatedAt).filter(Boolean).map((t) => Date.parse(t));
+  let txt = read, stale = false;
+  if (times.length) {
+    const oldest = Math.min(...times);
+    const age = Date.now() - oldest;
+    stale = age > STALE_MIN * 60000;
+    txt += ' · places mises à jour il y a ' + ago(age);
+  }
+  if (!navigator.onLine) { txt = 'pas de réseau · ' + txt; stale = true; }
+  $('age').textContent = txt;
+  $('age').className = stale ? 'stale' : '';
+}
+
+function renderWatch(data) {
+  const nb = neighbours(data.stations, S.planned && S.planned.id);
+  const trip = `Trajet restant : ${dur(data.trip.minutes).replace(/<[^>]+>/g, ' ').trim()} · ${data.trip.km} km`;
+  $('watchTrip').textContent = trip;
+  if (!nb) {
+    lastData = { shown: [] };
+    $('watchList').innerHTML = '';
+    $('watchNote').hidden = false;
+    $('watchNote').className = 'note warn';
+    $('watchNote').textContent = 'Ta borne prévue n’est plus sur le trajet devant toi. Touche « Changer de borne prévue ».';
+    renderAge();
+    return;
+  }
+  const rows = [];
+  if (nb.before) rows.push(rowHtml(nb.before, 'Avant', (nb.planned.minutes - nb.before.minutes) + ' min plus tôt'));
+  rows.push(rowHtml(nb.planned, 'Prévue', '', 'planned'));
+  if (nb.after) rows.push(rowHtml(nb.after, 'Après', (nb.after.minutes - nb.planned.minutes) + ' min plus tard'));
+  $('watchList').innerHTML = rows.join('');
+  const notes = [];
+  if (!nb.before) notes.push('Aucune borne rapide au moins 5 min avant la prévue.');
+  if (!nb.after) notes.push('Aucune borne rapide après la prévue avant ta destination.');
+  $('watchNote').hidden = !notes.length;
+  $('watchNote').className = 'note';
+  $('watchNote').textContent = notes.join(' ');
+  lastData = { shown: [nb.before, nb.planned, nb.after].filter(Boolean) };
+  renderAge();
+}
+
+function renderPick(data) {
+  $('pickTrip').textContent = `${S.dest.label} · ${dur(data.trip.minutes).replace(/<[^>]+>/g, ' ').trim()} · ${data.trip.km} km · ${data.stations.length} bornes rapides`;
+  if (!data.stations.length) { $('pickList').innerHTML = '<p class="note">Aucune borne rapide trouvée sur ce trajet.</p>'; return; }
+  $('pickList').innerHTML = data.stations.map((s, i) => `<button class="pick" type="button" data-i="${i}">
+      <div class="band ${level(s)}"></div>
+      <div><div class="main"><span class="min">${dur(s.minutes)}</span><span class="km">${s.km != null ? s.km.toLocaleString('fr-CA') + ' km' : ''}</span></div>
+      <div class="sub"><b>${s.kw} kW</b> · ${esc(s.name)}<br>${esc(s.address)}</div></div>
+      ${placesHtml(s)}</button>`).join('');
+  $('pickList').querySelectorAll('.pick').forEach((b) => b.addEventListener('click', () => {
+    const s = data.stations[+b.dataset.i];
+    S.planned = { id: s.id, name: s.name, lat: s.lat, lng: s.lng };
+    save();
+    renderWatch(data);
+    show('stepWatch');
+    schedule();
+  }));
+  lastData = { shown: data.stations };
+  renderAge();
+}
+
+// ---------- position ----------
+function position() {
+  if (manualOrigin) return Promise.resolve({ address: manualOrigin });
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('nogeo'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }),
+      (e) => reject(e), { enableHighAccuracy: true, maximumAge: 15000, timeout: 12000 });
+  });
+}
+
+// ---------- lecture ----------
+async function load(mode) {
+  if (busy || !S.dest) return;
+  busy = true;
+  $('btnRefresh').classList.add('spin');
+  document.body.classList.add('updating');
+  message('');
+  try {
+    if (!navigator.onLine) throw new Error('Pas de réseau. Les chiffres affichés sont les derniers lus.');
+    let origin;
+    try { origin = await position(); }
+    catch (e) {
+      $('manualOrigin').hidden = false;
+      show('stepDest');
+      throw new Error('Ta position n’est pas disponible. Autorise la localisation pour cette page dans Safari (aA → Réglages du site web → Localisation → Autoriser), ou tape la ville où tu es.');
+    }
+    const body = { origin, destination: S.dest.lat != null ? { lat: S.dest.lat, lng: S.dest.lng } : { address: S.dest.address } };
+    if (mode === 'watch' && S.planned && S.planned.lat != null) body.focus = { lat: S.planned.lat, lng: S.planned.lng };
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 30000);
+    const r = await fetch(RELAY + '/api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+    clearTimeout(t);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ('Le relais a répondu ' + r.status));
+    lastReadAt = Date.now();
+    if (mode === 'watch') renderWatch(data); else renderPick(data);
+  } catch (e) {
+    message(e.name === 'AbortError' ? 'Google n’a pas répondu à temps. Réessaie avec Actualiser.' : e.message);
+    renderAge();
+  } finally {
+    busy = false;
+    $('btnRefresh').classList.remove('spin');
+    document.body.classList.remove('updating');
+  }
+}
+
+function currentMode() { return !$('stepWatch').hidden ? 'watch' : (!$('stepPick').hidden ? 'pick' : null); }
+function schedule() {
+  clearInterval(timer);
+  timer = setInterval(() => { if (document.visibilityState === 'visible' && currentMode() === 'watch') load('watch'); }, REFRESH_MS);
+}
+
+// ---------- destination ----------
+function favs() {
+  const list = [
+    { key: 'chalet', label: 'Chalet', address: S.chalet || null },
+    { key: 'quebec', label: 'Québec', address: 'Québec, QC' },
+  ];
+  $('favs').innerHTML = list.map((f) => `<button class="chip" type="button" data-k="${f.key}">${f.label}</button>`).join('');
+  $('favs').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    const f = list.find((x) => x.key === b.dataset.k);
+    if (f.key === 'chalet' && !S.chalet) { $('chaletSetup').hidden = false; $('chaletInput').focus(); return; }
+    setDest({ label: f.label, address: f.address });
+  }));
+}
+function setDest(d) {
+  S.dest = d; S.planned = null; save();
+  show('stepPick');
+  $('pickList').innerHTML = '<p class="note">Je cherche les bornes rapides sur ton trajet…</p>';
+  load('pick');
+}
+
+$('destGo').addEventListener('click', () => { const v = $('destInput').value.trim(); if (v) setDest({ label: v, address: v }); });
+$('destInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('destGo').click(); });
+$('chaletGo').addEventListener('click', () => {
+  const v = $('chaletInput').value.trim(); if (!v) return;
+  S.chalet = v; save(); $('chaletSetup').hidden = true; favs();
+  setDest({ label: 'Chalet', address: v });
+});
+$('originGo').addEventListener('click', () => {
+  const v = $('originInput').value.trim(); if (!v) return;
+  manualOrigin = v; $('manualOrigin').hidden = true;
+  if (S.dest) { if (S.planned) { show('stepWatch'); load('watch'); schedule(); } else { show('stepPick'); load('pick'); } }
+});
+$('pickBack').addEventListener('click', () => { show('stepDest'); });
+$('changeDest').addEventListener('click', () => { clearInterval(timer); show('stepDest'); });
+$('changePlanned').addEventListener('click', () => { clearInterval(timer); show('stepPick'); load('pick'); });
+$('btnRefresh').addEventListener('click', () => { const m = currentMode(); if (m) load(m); });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentMode() === 'watch') load('watch');
+});
+window.addEventListener('online', renderAge);
+window.addEventListener('offline', renderAge);
+setInterval(renderAge, 5000);
+
+// ---------- démarrage ----------
+favs();
+if (S.dest && S.planned) { show('stepWatch'); $('watchList').innerHTML = '<p class="note">Lecture en cours…</p>'; load('watch'); schedule(); }
+else if (S.dest) { show('stepPick'); load('pick'); }
+else show('stepDest');
+
+// Compteur de visites partagé avec le calculateur (aucune position, aucun texte libre).
+window.goatcounter = { path: (p) => { try { return localStorage.getItem('gc-owner') ? 'owner' + p : p; } catch (e) { return p; } } };
+</script>
+<script data-goatcounter="https://mobergeron.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
