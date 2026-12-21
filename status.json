@@ -11,7 +11,7 @@
   "why": "Le calculateur fait son travail. Rien ne justifie de gros chantiers ; seulement trois petites corrections et une mesure au chalet."
  },
  "doing": "En route est en ligne. Reste à l'essayer sur un vrai trajet.",
- "headline": "En route est en ligne : tu choisis ta route (la 40 ou la 20), ta destination reste affichée en haut, et les Superchargers Tesla sont dans la liste. Le calculateur garde ses réglages.",
+ "headline": "En route est en ligne : choix de la route, noms de réseau courts, et le temps de charge à chaque borne pour la charge à ajouter que donne ABRP. Relecture chaque minute.",
  "resume": [
   "Le calculateur est une page qui calcule sur le téléphone ; rien ne tourne en arrière-plan.",
   "En route : onglet en haut de Recharge. Elle passe par le relais Cloudflare recharge-en-route, qui garde la clé Google.",
@@ -268,6 +268,17 @@
        "result": "Google proposait la 20 vers Québec : tu choisis maintenant ta route (la 40 passe par Berthierville), et une borne Tesla n'est plus cachée par sa voisine ChargePoint."
       },
       {
+       "id": "r-enroute-charge",
+       "title": "Temps de charge par borne et noms de réseau courts",
+       "status": "fait",
+       "done_on": "2026-12-21",
+       "owner": "ia",
+       "benefit": "experience",
+       "phase": "amelioration",
+       "effort": "S",
+       "result": "Tu indiques la charge à ajouter (ex. +20 % depuis 20 %) et chaque borne montre le temps de charge, calculé avec le moteur du calculateur ; les fiches affichent le réseau (Circuit électrique, Tesla, FLO) au lieu du long nom Google."
+      },
+      {
        "id": "r-enroute-essai",
        "title": "Essayer En route sur un vrai trajet",
        "status": "à faire",
@@ -473,8 +484,8 @@
   }
  ],
  "plan": {
-  "version": 7,
-  "updated_at": "2026-12-21T12:05",
+  "version": 8,
+  "updated_at": "2026-12-21T12:25",
   "updated_by": "Claude",
   "priorities_validated": false,
   "changes": [
@@ -502,10 +513,20 @@
     "version": 7,
     "date": "2026-12-21",
     "summary": "En route : choix de la route, destination en haut, bouton Terminé, Tesla visibles."
+   },
+   {
+    "version": 8,
+    "date": "2026-12-21",
+    "summary": "En route : charge à ajouter et temps de charge par borne, noms de réseau, relecture chaque minute."
    }
   ]
  },
  "history": [
+  {
+   "date": "2026-12-21",
+   "title": "En route : charge à ajouter, noms de réseau, relecture chaque minute",
+   "pr": null
+  },
   {
    "date": "2026-12-21",
    "title": "En route : choix de la route, destination en haut, Tesla visibles",

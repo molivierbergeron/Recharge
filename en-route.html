@@ -344,7 +344,7 @@ function chargeHtml(s) {
   const m = chargeMinutes(s.kw, S.charge.from, S.charge.add);
   if (m == null) return '';
   const to = Math.min(100, S.charge.from + S.charge.add);
-  return `<div class="ctime">≈ ${dur(m).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()} de charge <span>pour aller de ${S.charge.from} à ${to} %</span></div>`;
+  return `<div class="ctime">≈ ${dur(m).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()} de charge <span>pour aller de ${S.charge.from}&nbsp;% à ${to}&nbsp;%</span></div>`;
 }
 function renderChargeLine() {
   const c = S.charge;
