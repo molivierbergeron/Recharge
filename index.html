@@ -43,6 +43,13 @@
   /* La marge basse dégage la hauteur du rappel ancré, qui recouvre le bas de la page. */
   .wrap{max-width:520px;margin:0 auto;padding:0 24px 116px}
 
+  /* ---------- onglets Recharge / En route ---------- */
+  .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding-top:12px}
+  .tabs a{display:block;text-align:center;padding:12px 0 10px;font-size:12px;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
+  .tabs + header{padding-top:20px}
+
   /* ---------- header ---------- */
   header{
     display:flex;align-items:baseline;justify-content:space-between;
@@ -257,6 +264,11 @@
 <body>
 <div class="wrap">
 
+  <nav class="tabs" aria-label="Pages">
+    <a href="./" aria-current="page">Recharge</a>
+    <a href="en-route.html">En route</a>
+  </nav>
+
   <header>
     <div class="brand">Recharge<small>Polestar 2 · 2021 LR DM</small></div>
     <button class="gear" id="btnCfg" aria-label="Configuration">
@@ -390,12 +402,6 @@
       <h2>Circuit électrique</h2>
       <p>Seuil au-delà duquel un avertissement s’affiche sur les bornes rapides du Circuit électrique.</p>
       <div class="fld"><label for="cLimit">Seuil d’avertissement (%)</label><input type="number" id="cLimit" inputmode="numeric" step="1" min="50" max="100"></div>
-    </div>
-
-    <div class="cfg-block">
-      <h2>En route</h2>
-      <p>Places libres en direct aux bornes rapides avant et après ton arrêt prévu. Page à part&nbsp;: elle utilise le réseau, le calculateur non.</p>
-      <a class="btn" href="en-route.html" style="display:inline-block;text-decoration:none">Ouvrir En route</a>
     </div>
 
     <div class="cfg-actions">
