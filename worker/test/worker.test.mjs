@@ -52,14 +52,20 @@ test('toStation : bornes Tesla décrites deux fois (TESLA et NACS) comptées une
   assert.equal(s.total, 8); assert.equal(s.free, 5); assert.equal(s.nacs, true);
 });
 
+test('dedupe garde deux réseaux voisins (Tesla et ChargePoint au même endroit)', () => {
+  const t = { id: 't', lat: 46.08, lng: -73.18, free: null, total: 8, kw: 250, nacs: true };
+  const c = { id: 'c', lat: 46.0801, lng: -73.1801, free: 1, total: 2, kw: 125, nacs: false };
+  assert.equal(dedupe([t, c]).length, 2);
+});
+
 test('midpoint tombe au milieu du tracé', () => {
   const pts = Array.from({ length: 101 }, (_, i) => [45 + i * 0.01, -73]);
   assert.ok(Math.abs(midpoint(pts)[0] - 45.5) < 0.02);
 });
 
 test('dedupe garde la fiche en direct et ordre selon la route', () => {
-  const a = { id: 'a', lat: 46.0, lng: -73.0, free: null, total: 4, minutes: 30 };
-  const b = { id: 'b', lat: 46.0003, lng: -73.0003, free: 2, total: 4, minutes: 31 };
+  const a = { id: 'a', lat: 46.0, lng: -73.0, free: null, total: 4, minutes: 30, kw: 180, nacs: false };
+  const b = { id: 'b', lat: 46.0003, lng: -73.0003, free: 2, total: 4, minutes: 31, kw: 180, nacs: false };
   const c = { id: 'c', lat: 46.2, lng: -73.2, free: 0, total: 2, minutes: 10 };
   const out = orderAlongRoute(dedupe([a, b, c]));
   assert.deepEqual(out.map((s) => s.id), ['c', 'b']);

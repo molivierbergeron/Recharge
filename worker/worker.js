@@ -140,7 +140,9 @@ export function toStation(place, summary) {
 export function dedupe(list) {
   const kept = [];
   for (const s of list) {
-    const twin = kept.findIndex((k) => k.lat != null && s.lat != null &&
+    // Même endroit ET même puissance : deux fiches de la même station. Deux réseaux
+    // voisins (ex. Tesla et ChargePoint au même stationnement) restent tous les deux.
+    const twin = kept.findIndex((k) => k.lat != null && s.lat != null && k.kw === s.kw && k.nacs === s.nacs &&
       distKm([k.lat, k.lng], [s.lat, s.lng]) < 0.1);
     if (twin < 0) { kept.push(s); continue; }
     const k = kept[twin];
