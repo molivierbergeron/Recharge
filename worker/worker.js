@@ -134,8 +134,24 @@ export function dedupe(list) {
   return kept;
 }
 
-export function orderAlongRoute(list) {
-  return list.slice().sort((a, b) => (a.minutes ?? 1e9) - (b.minutes ?? 1e9));
+const OFF_ROUTE_KM = 4;          // plus loin que ça du tracé : pas « sur la route »
+
+// Place chaque borne sur le tracé (point le plus proche), écarte celles qui
+// demandent un détour, puis trie dans l'ordre de la route. Sans tracé : par minutes.
+export function orderAlongRoute(list, pts) {
+  if (!pts || pts.length < 2) return list.slice().sort((a, b) => (a.minutes ?? 1e9) - (b.minutes ?? 1e9));
+  const placed = [];
+  for (const s of list) {
+    if (s.lat == null) continue;
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < pts.length; i++) {
+      const d = distKm(pts[i], [s.lat, s.lng]);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    if (bestD <= OFF_ROUTE_KM) placed.push({ s, at: best, off: bestD });
+  }
+  placed.sort((a, b) => a.at - b.at || (a.s.minutes ?? 1e9) - (b.s.minutes ?? 1e9));
+  return placed.map((x) => ({ ...x.s, offKm: Math.round(x.off * 10) / 10 }));
 }
 
 // ----------------------------------------------------------------------------
@@ -200,7 +216,7 @@ const PLACE_FIELDS = [
   'places.evChargeOptions',
 ];
 
-async function searchAlong(key, polyline, origin) {
+async function searchAlong(key, polyline, origin, pts) {
   const fieldMask = [...PLACE_FIELDS, 'routingSummaries', 'nextPageToken'].join(',');
   const base = {
     textQuery: 'borne de recharge rapide',
@@ -222,7 +238,7 @@ async function searchAlong(key, polyline, origin) {
     places.forEach((p, i) => { const s = toStation(p, sums[i]); if (s) all.push(s); });
     pageToken = data.nextPageToken || null;
   } while (pageToken && calls < MAX_PAGES);
-  return { stations: orderAlongRoute(dedupe(all)), calls };
+  return { stations: orderAlongRoute(dedupe(all), pts), calls };
 }
 
 // Recherche simple, sans trajet (pour vérifier une borne précise).
@@ -259,9 +275,9 @@ async function handleRoute(body, key) {
   const route = await computeRoute(key, origin, destination);
   const from = origin.lat != null ? origin : route.start;
   if (!from) throw httpError(400, 'Position de départ introuvable.');
-  let poly = route.polyline;
-  if (focus && focus.lat != null) poly = encodePolyline(cutAfter(decodePolyline(poly), [focus.lat, focus.lng]));
-  const { stations, calls } = await searchAlong(key, poly, from);
+  let pts = decodePolyline(route.polyline);
+  if (focus && focus.lat != null) pts = cutAfter(pts, [focus.lat, focus.lng]);
+  const { stations, calls } = await searchAlong(key, encodePolyline(pts), from, pts);
   return {
     readAt: new Date().toISOString(),
     trip: { minutes: route.minutes, km: route.km },

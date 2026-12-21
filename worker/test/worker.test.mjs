@@ -52,6 +52,15 @@ test('dedupe garde la fiche en direct et ordre selon la route', () => {
   assert.deepEqual(out.map((s) => s.id), ['c', 'b']);
 });
 
+test('orderAlongRoute : ordre du tracé, détours écartés', () => {
+  const pts = Array.from({ length: 100 }, (_, i) => [46 + i * 0.01, -73.0]);
+  const far = { id: 'far', lat: 46.3, lng: -72.8, minutes: 5 };      // ~15 km à côté
+  const late = { id: 'late', lat: 46.8, lng: -73.0, minutes: 40 };
+  const early = { id: 'early', lat: 46.2, lng: -73.01, minutes: 50 };  // minutes bizarres, mais plus tôt sur le tracé
+  const out = orderAlongRoute([late, far, early], pts);
+  assert.deepEqual(out.map((s) => s.id), ['early', 'late']);
+});
+
 test('parsePoint refuse le n’importe quoi', () => {
   assert.deepEqual(parsePoint({ lat: 45.5, lng: -73.6 }), { lat: 45.5, lng: -73.6 });
   assert.deepEqual(parsePoint({ address: ' Québec ' }), { address: 'Québec' });
