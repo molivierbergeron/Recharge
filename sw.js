@@ -1,6 +1,6 @@
 /* Service worker minimal : l'app doit fonctionner hors ligne une fois installée.
    Bump CACHE à chaque déploiement pour forcer la mise à jour. */
-const CACHE = 'recharge-v9';
+const CACHE = 'recharge-v10';
 
 const ASSETS = [
   './',
@@ -16,7 +16,9 @@ const ASSETS = [
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(ASSETS))
+      // `reload` : ignorer le cache HTTP du navigateur, sinon une version vieille de
+      // quelques minutes pourrait être remise en cache sous le nouveau nom.
+      .then(c => c.addAll(ASSETS.map(u => new Request(u, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   );
 });
@@ -43,7 +45,7 @@ self.addEventListener('fetch', e => {
         let done = false;
         const fromCache = () => caches.match(req).then(hit => hit || caches.match('./index.html'));
         const t = setTimeout(() => fromCache().then(hit => { if (hit && !done) { done = true; resolve(hit); } }), 3000);
-        fetch(req).then(res => {
+        fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(res => {
           if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
           if (!done) { done = true; clearTimeout(t); resolve(res); }
         }).catch(() => fromCache().then(hit => { if (!done) { done = true; clearTimeout(t); resolve(hit || Response.error()); } }));

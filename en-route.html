@@ -151,6 +151,7 @@
   <div class="charge-edit" id="chargeBox" hidden>
     <div class="rowc"><span>Charge à ajouter (ABRP)</span><span class="step"><button type="button" data-k="add" data-d="-5" aria-label="Moins">−</button><b id="cAdd"></b><button type="button" data-k="add" data-d="5" aria-label="Plus">+</button></span></div>
     <div class="rowc"><span>En arrivant à la borne vers</span><span class="step"><button type="button" data-k="from" data-d="-5" aria-label="Moins">−</button><b id="cFrom"></b><button type="button" data-k="from" data-d="5" aria-label="Plus">+</button></span></div>
+    <div><span style="font-size:14px">Température pour la charge</span><div class="chips" id="tempChips" style="margin-top:8px"></div></div>
     <div class="rowc"><button class="link" id="chargeOff" type="button">Ne pas calculer</button><button class="done" id="chargeOk" type="button">OK</button></div>
   </div>
 
@@ -234,7 +235,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- état gardé sur le téléphone (jamais la position) ----------
-let S = { dest: null, chalet: '', planned: null, pins: {}, via: null, viaLabel: '', charge: null };
+let S = { dest: null, chalet: '', planned: null, pins: {}, via: null, viaLabel: '', charge: null, tempIdx: null };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
 if (!S.pins || typeof S.pins !== 'object') S.pins = {};
@@ -323,9 +324,38 @@ const CAR = (() => {
   } catch (e) {}
   return d;
 })();
+// Température : par défaut celle qu'il fait dehors en ce moment là où tu es (lue au
+// chargement de la page chez Open-Meteo, position arrondie à ~10 km), sinon le cran
+// choisi à la main ici. Mêmes crans que le calculateur.
+const TEMP_LABELS = ['Été', 'Frais', 'Froid', 'Très froid', 'Extrême'];
+let outsideC = null;
+function tempIdxFromC(c) { return c > 15 ? 0 : c >= 5 ? 1 : c >= -10 ? 2 : c >= -20 ? 3 : 4; }
+function currentTempIdx() {
+  if (S.tempIdx != null) return S.tempIdx;
+  if (outsideC != null) return tempIdxFromC(outsideC);
+  return CAR.tempIdx;   // sans lecture : le cran du calculateur
+}
+async function readOutside(pos) {
+  if (outsideC != null || !pos || pos.lat == null) return;
+  try {
+    const u = 'https://api.open-meteo.com/v1/forecast?current=temperature_2m&latitude=' + pos.lat.toFixed(1) + '&longitude=' + pos.lng.toFixed(1);
+    const r = await fetch(u);
+    const d = await r.json();
+    const c = d && d.current && d.current.temperature_2m;
+    if (typeof c === 'number') { outsideC = c; renderChargeLine(); if (S.charge) rerender(); }
+  } catch (e) {}
+}
+function tempText() {
+  const i = currentTempIdx();
+  if (S.tempIdx != null) return TEMP_LABELS[i] + ' (choisi)';
+  if (outsideC != null) return Math.round(outsideC) + ' °C · ' + TEMP_LABELS[i].toLowerCase();
+  return TEMP_LABELS[i] + ' (calculateur)';
+}
+
 // Minutes pour passer de `from` à `from + add` % sur une borne DC de `kw` kW.
 function chargeMinutes(kw, from, add) {
-  const ti = CAR.preheat ? Math.max(0, CAR.tempIdx - CAR.preheatShift) : CAR.tempIdx;
+  const t0 = currentTempIdx();
+  const ti = CAR.preheat ? Math.max(0, t0 - CAR.preheatShift) : t0;
   const [factor, cap] = CAR.temps[ti] || [1, null];
   const real = kw <= 50 ? 0.98 : 0.90;               // facteurs réels des bornes du calculateur
   const pStation = kw * real;
@@ -348,13 +378,23 @@ function chargeHtml(s) {
 }
 function renderChargeLine() {
   const c = S.charge;
-  $('chargeTxt').innerHTML = c ? `Charge à ajouter : <b>+${c.add} %</b> depuis ${c.from} %` : 'Temps de charge non calculé';
+  $('chargeTxt').innerHTML = c ? `Charge à ajouter : <b>+${c.add} %</b> depuis ${c.from} % · ${esc(tempText())}` : 'Temps de charge non calculé';
   $('chargeEdit').textContent = c ? 'Modifier' : 'Charge à ajouter';
 }
-let draft = null;
+let draft = null, draftTemp = null;
+function renderTempChips() {
+  const auto = outsideC != null ? 'Auto · ' + Math.round(outsideC) + ' °C' : 'Auto';
+  const opts = [{ i: null, label: auto }].concat(TEMP_LABELS.map((l, i) => ({ i, label: l })));
+  $('tempChips').innerHTML = opts.map((o) => `<button class="chip" type="button" data-i="${o.i == null ? '' : o.i}" aria-pressed="${o.i === draftTemp}">${esc(o.label)}</button>`).join('');
+  $('tempChips').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    draftTemp = b.dataset.i === '' ? null : +b.dataset.i; renderTempChips();
+  }));
+}
 function openCharge() {
   draft = S.charge ? { ...S.charge } : { add: 20, from: 20 };
   $('cAdd').textContent = '+' + draft.add + ' %'; $('cFrom').textContent = draft.from + ' %';
+  draftTemp = S.tempIdx;
+  renderTempChips();
   $('chargeBox').hidden = false; $('chargeLine').hidden = true;
 }
 function closeCharge() { $('chargeBox').hidden = true; $('chargeLine').hidden = false; renderChargeLine(); if (lastResponse || lastPick) rerender(); }
@@ -560,7 +600,7 @@ async function load(mode) {
   try {
     if (!navigator.onLine) throw new Error('Pas de réseau. Les chiffres affichés sont les derniers lus.');
     let origin;
-    try { origin = await position(); }
+    try { origin = await position(); readOutside(origin); }
     catch (e) {
       $('manualOrigin').hidden = false;
       show('stepDest');
@@ -682,7 +722,7 @@ $('chargeBox').querySelectorAll('.step button').forEach((b) => b.addEventListene
   draft[k] = k === 'add' ? Math.max(5, Math.min(90, draft[k] + d)) : Math.max(0, Math.min(90, draft[k] + d));
   $('cAdd').textContent = '+' + draft.add + ' %'; $('cFrom').textContent = draft.from + ' %';
 }));
-$('chargeOk').addEventListener('click', () => { S.charge = draft; save(); closeCharge(); });
+$('chargeOk').addEventListener('click', () => { S.charge = draft; S.tempIdx = draftTemp; save(); closeCharge(); });
 $('chargeOff').addEventListener('click', () => { S.charge = null; save(); closeCharge(); });
 $('btnRefresh').addEventListener('click', () => { const m = currentMode(); if (m) load(m); });
 
@@ -698,6 +738,18 @@ favs();
 if (S.dest && S.planned) { show('stepWatch'); $('watchList').innerHTML = '<p class="note">Lecture en cours…</p>'; load('watch'); schedule(); }
 else if (S.dest) { show('stepPick'); load('pick'); }
 else show('stepDest');
+
+// Mise à jour : on demande au service worker de vérifier s'il y a une nouvelle version
+// à chaque ouverture, et la page se recharge une fois quand la nouvelle prend le relais.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
 
 // Compteur de visites partagé avec le calculateur (aucune position, aucun texte libre).
 window.goatcounter = { path: (p) => { try { return localStorage.getItem('gc-owner') ? 'owner' + p : p; } catch (e) { return p; } } };

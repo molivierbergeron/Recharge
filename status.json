@@ -11,7 +11,7 @@
   "why": "Le calculateur fait son travail. Rien ne justifie de gros chantiers ; seulement trois petites corrections et une mesure au chalet."
  },
  "doing": "En route est en ligne. Reste à l'essayer sur un vrai trajet.",
- "headline": "En route est en ligne : choix de la route, noms de réseau courts, et le temps de charge à chaque borne pour la charge à ajouter que donne ABRP. Relecture chaque minute.",
+ "headline": "En route est en ligne et se met à jour d'elle-même : choix de la route, noms de réseau courts, et le temps de charge à chaque borne selon la charge à ajouter et la température du moment.",
  "resume": [
   "Le calculateur est une page qui calcule sur le téléphone ; rien ne tourne en arrière-plan.",
   "En route : onglet en haut de Recharge. Elle passe par le relais Cloudflare recharge-en-route, qui garde la clé Google.",
@@ -279,6 +279,17 @@
        "result": "Tu indiques la charge à ajouter (ex. +20 % depuis 20 %) et chaque borne montre le temps de charge, calculé avec le moteur du calculateur ; les fiches affichent le réseau (Circuit électrique, Tesla, FLO) au lieu du long nom Google."
       },
       {
+       "id": "r-enroute-temp",
+       "title": "Température du moment et mise à jour automatique",
+       "status": "fait",
+       "done_on": "2026-12-21",
+       "owner": "ia",
+       "benefit": "precision",
+       "phase": "amelioration",
+       "effort": "XS",
+       "result": "Le temps de charge suit la température qu'il fait dehors (ou un cran choisi à la main), et les pages se rechargent d'elles-mêmes quand une nouvelle version est en ligne."
+      },
+      {
        "id": "r-enroute-essai",
        "title": "Essayer En route sur un vrai trajet",
        "status": "à faire",
@@ -484,8 +495,8 @@
   }
  ],
  "plan": {
-  "version": 8,
-  "updated_at": "2026-12-21T12:25",
+  "version": 9,
+  "updated_at": "2026-12-21T12:35",
   "updated_by": "Claude",
   "priorities_validated": false,
   "changes": [
@@ -518,10 +529,20 @@
     "version": 8,
     "date": "2026-12-21",
     "summary": "En route : charge à ajouter et temps de charge par borne, noms de réseau, relecture chaque minute."
+   },
+   {
+    "version": 9,
+    "date": "2026-12-21",
+    "summary": "En route : température du moment, choix manuel, mise à jour automatique des pages."
    }
   ]
  },
  "history": [
+  {
+   "date": "2026-12-21",
+   "title": "Mise à jour automatique des pages et température du moment",
+   "pr": null
+  },
   {
    "date": "2026-12-21",
    "title": "En route : charge à ajouter, noms de réseau, relecture chaque minute",

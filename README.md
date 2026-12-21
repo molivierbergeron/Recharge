@@ -149,7 +149,8 @@ une borne : elle s'affiche sous l'avant et l'après (épingles gardées par dest
 Quand Google propose plusieurs routes (ex. la 40 ou la 20 vers Québec), tu touches la tienne ;
 elle est gardée par un point de passage pour les relectures.
 « Charge à ajouter » (optionnel) : le % qu'ABRP demande d'ajouter et le niveau à l'arrivée ; chaque
-borne affiche alors le temps de charge, calculé avec le moteur et les réglages du calculateur.
+borne affiche alors le temps de charge, calculé avec le moteur et les réglages du calculateur, à la
+température qu'il fait dehors (Open-Meteo, position arrondie à ~10 km) ou à un cran choisi à la main.
 
 Données : Google Places API (New), champ `evChargeOptions`, recherche le long du trajet de Routes
 API. Le relais Cloudflare `recharge-en-route` garde la clé dans le secret `GOOGLE_MAPS_KEY` ;
