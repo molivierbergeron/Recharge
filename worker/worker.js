@@ -18,6 +18,7 @@
 const ROUTES_URL = 'https://routes.googleapis.com/directions/v2:computeRoutes';
 const SEARCH_URL = 'https://places.googleapis.com/v1/places:searchText';
 const AUTOCOMPLETE_URL = 'https://places.googleapis.com/v1/places:autocomplete';
+const NEARBY_URL = 'https://places.googleapis.com/v1/places:searchNearby';
 const DEFAULT_ORIGIN = 'https://molivierbergeron.github.io';
 const CACHE_SECONDS = 20;
 const TIMEOUT_MS = 15000;
@@ -282,6 +283,81 @@ async function searchAlong(key, polyline, origin, pts) {
   return { stations: orderAlongRoute(dedupe(all), pts), calls };
 }
 
+// ----------------------------------------------------------------------------
+//  Ce qu'il y a près d'une borne (restos, cafés, dépanneurs, station-service)
+// ----------------------------------------------------------------------------
+const NEAR_RADIUS_M = 300;             // à pied depuis la borne
+const NEAR_CACHE_SECONDS = 7 * 86400;  // les commerces changent peu : on garde une semaine
+const NEAR_MAX_STATIONS = 12;
+export const NEAR_TYPES = ['restaurant', 'fast_food_restaurant', 'cafe', 'coffee_shop',
+  'convenience_store', 'supermarket', 'grocery_store', 'gas_station'];
+const CAFE = new Set(['cafe', 'coffee_shop', 'donut_shop', 'bakery', 'tea_house']);
+const STORE = new Set(['convenience_store', 'supermarket', 'grocery_store']);
+const GAS = new Set(['gas_station']);
+const isFood = (t) => t === 'restaurant' || t === 'meal_takeaway' || t === 'food_court' || /_restaurant$/.test(t) || t === 'sandwich_shop' || t === 'pizza_delivery';
+
+// Range un commerce dans une catégorie, d'après son type principal d'abord.
+export function category(place) {
+  const types = [place.primaryType, ...(place.types || [])].filter(Boolean);
+  for (const t of types) {
+    if (CAFE.has(t)) return 'cafe';
+    if (isFood(t)) return 'food';
+    if (STORE.has(t)) return 'store';
+    if (GAS.has(t)) return 'gas';
+  }
+  return null;
+}
+
+// Résumé : le plus proche de chaque catégorie, et des toilettes probables
+// (resto, café ou station-service à côté ; Google ne le dit pas de façon fiable).
+export function summarizeNearby(places, center) {
+  const out = {};
+  for (const p of places || []) {
+    const cat = category(p);
+    const name = p.displayName && p.displayName.text;
+    if (!cat || !name || !p.location) continue;
+    const m = Math.round(distKm(center, [p.location.latitude, p.location.longitude]) * 1000);
+    if (m > NEAR_RADIUS_M + 50) continue;
+    if (!out[cat] || m < out[cat].m) out[cat] = { name: name.slice(0, 40), m };
+  }
+  out.wc = !!(out.food || out.cafe || out.gas);
+  return out;
+}
+
+async function nearbyFor(key, st) {
+  const data = await google(NEARBY_URL, key, 'places.displayName,places.primaryType,places.types,places.location', {
+    includedTypes: NEAR_TYPES,
+    maxResultCount: 15,
+    rankPreference: 'DISTANCE',
+    languageCode: 'fr',
+    regionCode: 'CA',
+    locationRestriction: { circle: { center: asLatLng(st), radius: NEAR_RADIUS_M } },
+  });
+  return summarizeNearby(data.places, [st.lat, st.lng]);
+}
+
+async function handleNearby(body, key, ctx) {
+  const list = (Array.isArray(body.stations) ? body.stations : []).slice(0, NEAR_MAX_STATIONS)
+    .filter((s) => s && typeof s.id === 'string' && PLACE_ID.test(s.id)
+      && Number.isFinite(s.lat) && Number.isFinite(s.lng) && Math.abs(s.lat) <= 90 && Math.abs(s.lng) <= 180);
+  const cache = caches.default;
+  const near = {};
+  let calls = 0;
+  await Promise.all(list.map(async (s) => {
+    const cacheKey = new Request('https://cache.recharge-en-route/near/' + s.id);
+    const hit = await cache.match(cacheKey);
+    if (hit) { near[s.id] = await hit.json(); return; }
+    try {
+      near[s.id] = await nearbyFor(key, s);
+      calls++;
+      ctx.waitUntil(cache.put(cacheKey, new Response(JSON.stringify(near[s.id]), {
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + NEAR_CACHE_SECONDS },
+      })));
+    } catch (e) { if (e.status === 429) throw e; }   // une borne qui échoue n'empêche pas les autres
+  }));
+  return { near, googleCalls: calls };
+}
+
 // Suggestions d'adresses pendant la saisie (Autocomplete, Places API New).
 async function autocomplete(key, q, session, near) {
   const body = { input: q, languageCode: 'fr', regionCode: 'CA', includedRegionCodes: ['ca', 'us'] };
@@ -401,6 +477,13 @@ export default {
         const session = typeof body.session === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.session) ? body.session : null;
         const near = parsePoint(body.near);
         return json({ suggestions: await autocomplete(env.GOOGLE_MAPS_KEY, q, session, near && near.lat != null ? near : null) }, 200, h);
+      }
+      if (url.pathname === '/api/nearby' && request.method === 'POST') {
+        const text = await request.text();
+        if (text.length > 3000) throw httpError(413, 'Demande trop longue.');
+        let body;
+        try { body = JSON.parse(text); } catch { throw httpError(400, 'Demande illisible.'); }
+        return json(await handleNearby(body, env.GOOGLE_MAPS_KEY, ctx), 200, h);
       }
       if (url.pathname === '/api/route' && request.method === 'POST') {
         const text = await request.text();

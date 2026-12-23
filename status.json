@@ -10,8 +10,8 @@
   "verdict": "Entretenir",
   "why": "Le calculateur fait son travail. Rien ne justifie de gros chantiers ; seulement trois petites corrections et une mesure au chalet."
  },
- "doing": "En route est en ligne. Reste à l'essayer sur un vrai trajet.",
- "headline": "En route est en ligne et se met à jour d'elle-même : choix de la route, noms de réseau courts, et le temps de charge à chaque borne selon la charge à ajouter et la température du moment.",
+ "doing": "En route montre maintenant ce qu'il y a près de chaque borne. Le widget CarPlay attend que tu le demandes.",
+ "headline": "En route montre, sous chaque borne, le resto, le café et le dépanneur les plus proches, en plus des places libres et du temps de charge.",
  "resume": [
   "Le calculateur est une page qui calcule sur le téléphone ; rien ne tourne en arrière-plan.",
   "En route : onglet en haut de Recharge. Elle passe par le relais Cloudflare recharge-en-route, qui garde la clé Google.",
@@ -214,7 +214,7 @@
    "why": "Arriver à une borne pleine coûte plus cher que vingt minutes de détour plus tôt.",
    "benefit": "experience",
    "measure": "La borne choisie avait de la place à l'arrivée",
-   "now": "Page en ligne, testée sur Joliette et Montréal → Québec",
+   "now": "Page en ligne, essayée sur un vrai trajet ; commerces près des bornes ajoutés",
    "target": "Un vrai trajet sans surprise à la borne",
    "strategies": [
     {
@@ -290,14 +290,26 @@
        "result": "Le temps de charge suit la température qu'il fait dehors (ou un cran choisi à la main), et les pages se rechargent d'elles-mêmes quand une nouvelle version est en ligne."
       },
       {
+       "id": "r-enroute-services",
+       "title": "Ce qu'il y a près de chaque borne",
+       "status": "fait",
+       "done_on": "2026-12-23",
+       "owner": "ia",
+       "benefit": "experience",
+       "phase": "amelioration",
+       "effort": "S",
+       "result": "Sous chaque borne, une ligne d'icônes donne le resto, le café et le dépanneur les plus proches à moins de 300 m, avec « toilettes probables »."
+      },
+      {
        "id": "r-enroute-essai",
        "title": "Essayer En route sur un vrai trajet",
-       "status": "à faire",
+       "status": "fait",
        "owner": "marco",
        "benefit": "precision",
        "phase": "amelioration",
        "effort": "S",
-       "detail": "Autoriser la position pour la page dans Safari, puis noter si la borne choisie avait vraiment de la place à l'arrivée."
+       "done_on": "2026-12-23",
+       "result": "Premier essai : tu as trouvé l'expérience super, et tu as demandé de voir ce qu'il y a près des bornes."
       },
       {
        "id": "r-enroute-plus-tot",
@@ -397,9 +409,9 @@
   }
  ],
  "next": {
-  "type": "toi",
-  "ref": "r-enroute-essai",
-  "why": "Seul un vrai trajet dit si les places affichées tiennent jusqu'à ton arrivée."
+  "type": "ia",
+  "ref": "r-enroute-plus-tot",
+  "why": "Au prochain trajet, si l'avant est pleine aussi, il faut voir la borne d'encore avant."
  },
  "chain": [
   {
@@ -495,8 +507,8 @@
   }
  ],
  "plan": {
-  "version": 9,
-  "updated_at": "2026-12-21T12:35",
+  "version": 10,
+  "updated_at": "2026-12-23T16:20",
   "updated_by": "Claude",
   "priorities_validated": false,
   "changes": [
@@ -534,39 +546,44 @@
     "version": 9,
     "date": "2026-12-21",
     "summary": "En route : température du moment, choix manuel, mise à jour automatique des pages."
+   },
+   {
+    "version": 10,
+    "date": "2026-12-23",
+    "summary": "En route : premier essai réussi, et ligne d'icônes avec les commerces près de chaque borne."
    }
   ]
  },
  "history": [
   {
-   "date": "2026-12-21",
-   "title": "Mise à jour automatique des pages et température du moment",
+   "date": "2026-12-23",
+   "title": "En route : ce qu'il y a près de chaque borne (restos, cafés, dépanneurs)",
    "pr": null
   },
   {
    "date": "2026-12-21",
-   "title": "En route : charge à ajouter, noms de réseau, relecture chaque minute",
-   "pr": null
+   "title": "En route : mise à jour automatique et température du moment",
+   "pr": 12
   },
   {
    "date": "2026-12-21",
-   "title": "En route : choix de la route, destination en haut, Tesla visibles",
-   "pr": null
+   "title": "En route : charge à ajouter, noms de réseau courts, relecture chaque minute",
+   "pr": 11
   },
   {
    "date": "2026-12-21",
-   "title": "Onglets Recharge / En route, auto-complétion et bornes épinglées",
-   "pr": null
+   "title": "En route : choix de la route, destination en haut, bouton Terminé, Tesla visibles",
+   "pr": 10
   },
   {
    "date": "2026-12-21",
-   "title": "Page En route en liste fine, lien depuis l'engrenage",
-   "pr": null
+   "title": "En route : onglets, auto-complétion des adresses et bornes épinglées",
+   "pr": 9
   },
   {
    "date": "2026-12-21",
-   "title": "Relais En route : trajet Google et bornes rapides en direct",
-   "pr": null
+   "title": "Page En route : places libres en direct avant, à et après la borne prévue",
+   "pr": 8
   },
   {
    "date": "2026-08-08",
@@ -634,9 +651,9 @@
    "subject": "Mesure d'audience GoatCounter"
   },
   "last_human_commit": {
-   "sha": "0f3e1b5",
-   "date": "2026-12-21",
-   "subject": "Page En route en liste fine, lien depuis l'engrenage"
+   "sha": "f9983c7",
+   "date": "2026-12-23",
+   "subject": "En route : ce qu'il y a près de chaque borne (restos, cafés, dépanneurs)"
   },
   "commits_30d": 1,
   "human_commits_30d": 1,

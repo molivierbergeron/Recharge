@@ -151,9 +151,12 @@ elle est gardée par un point de passage pour les relectures.
 « Charge à ajouter » (optionnel) : le % qu'ABRP demande d'ajouter et le niveau à l'arrivée ; chaque
 borne affiche alors le temps de charge, calculé avec le moteur et les réglages du calculateur, à la
 température qu'il fait dehors (Open-Meteo, position arrondie à ~10 km) ou à un cran choisi à la main.
+Sous chaque borne, une ligne d'icônes donne le resto, le café et le dépanneur (ou la station-service)
+les plus proches à moins de 300 m, avec « toilettes probables » quand il y a un resto, un café ou une
+station-service (Google ne dit pas de façon fiable s'il y a des toilettes). Gardé une semaine par borne.
 
 Données : Google Places API (New), champ `evChargeOptions`, recherche le long du trajet de Routes
-API. Le relais Cloudflare `recharge-en-route` garde la clé dans le secret `GOOGLE_MAPS_KEY` ;
+API ; commerces par Nearby Search (niveau Pro). Le relais Cloudflare `recharge-en-route` garde la clé dans le secret `GOOGLE_MAPS_KEY` ;
 elle n'est jamais dans ce dépôt. Pour le mettre à jour : Cloudflare → Workers → recharge-en-route
 → Edit code, coller `worker/worker.js`, Deploy. La position sert au calcul et n'est pas enregistrée.
 

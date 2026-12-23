@@ -1,7 +1,7 @@
 // Tests du relais : node --test worker/test/
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { decodePolyline, encodePolyline, cutAfter, toStation, dedupe, orderAlongRoute, parsePoint, midpoint } from '../worker.js';
+import { decodePolyline, encodePolyline, cutAfter, toStation, dedupe, orderAlongRoute, parsePoint, midpoint, category, summarizeNearby } from '../worker.js';
 
 test('polyligne : exemple officiel de Google', () => {
   const pts = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
@@ -94,4 +94,30 @@ test('parsePoint refuse le n’importe quoi', () => {
   assert.deepEqual(parsePoint({ address: ' Québec ' }), { address: 'Québec' });
   assert.equal(parsePoint({ lat: 200, lng: 0 }), null);
   assert.equal(parsePoint('x'), null);
+});
+
+test('category : type principal d’abord', () => {
+  assert.equal(category({ primaryType: 'fast_food_restaurant', types: ['restaurant'] }), 'food');
+  assert.equal(category({ primaryType: 'coffee_shop', types: ['cafe', 'restaurant'] }), 'cafe');
+  assert.equal(category({ primaryType: 'convenience_store', types: ['gas_station'] }), 'store');
+  assert.equal(category({ primaryType: 'gas_station' }), 'gas');
+  assert.equal(category({ primaryType: 'italian_restaurant' }), 'food');
+  assert.equal(category({ primaryType: 'car_wash' }), null);
+});
+
+test('summarizeNearby : le plus proche par catégorie, toilettes probables', () => {
+  const at = (dLat) => ({ latitude: 46 + dLat, longitude: -73 });
+  const places = [
+    { displayName: { text: 'Resto loin' }, primaryType: 'restaurant', location: at(0.0025) },
+    { displayName: { text: "McDonald's" }, primaryType: 'fast_food_restaurant', location: at(0.0008) },
+    { displayName: { text: 'Couche-Tard' }, primaryType: 'convenience_store', location: at(0.0015) },
+    { displayName: { text: 'Trop loin' }, primaryType: 'cafe', location: at(0.01) },
+  ];
+  const s = summarizeNearby(places, [46, -73]);
+  assert.equal(s.food.name, "McDonald's");
+  assert.ok(s.food.m > 80 && s.food.m < 100, String(s.food.m));
+  assert.equal(s.store.name, 'Couche-Tard');
+  assert.equal(s.cafe, undefined);
+  assert.equal(s.wc, true);
+  assert.deepEqual(summarizeNearby([], [46, -73]), { wc: false });
 });

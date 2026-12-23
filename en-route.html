@@ -72,6 +72,10 @@
   .places .t{font-size:12px;color:var(--muted);margin-top:4px}
   .places.r .n{color:var(--red)} .places.y .n{color:var(--yellow)} .places.g .n{color:var(--green)} .places.u .n{color:var(--grey);font-size:18px}
   .updating .row{opacity:.45}
+  .near{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:6px}
+  .near span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .near svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .near.none{color:var(--faint)}
 
   .links{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px}
   .link{appearance:none;border:0;background:none;padding:6px 0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:14px;cursor:pointer}
@@ -448,6 +452,57 @@ function placesHtml(s) {
   const out = s.out ? ` · ${s.out} en panne` : '';
   return `<div class="places ${lv}"><div class="n">${s.free}<span>/${s.total}</span></div><div class="t">${s.free === 0 ? 'complet' : (s.free === 1 ? 'libre' : 'libres')}${out}</div></div>`;
 }
+// ---------- ce qu'il y a près de la borne ----------
+const NEAR_KEY = 'recharge-enroute-near-v1';
+const NEAR_DAYS = 7;
+const ICON = {
+  food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/>',
+  cafe: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3"/>',
+  store: '<path d="M5 8h14l-1.5 11h-11zM9 8a3 3 0 0 1 6 0"/>',
+  gas: '<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 21h12M7 9h6M15 8l3 3v7a1.5 1.5 0 0 0 3 0v-8l-3-3"/>',
+  wc: '<path d="M7 4.5a1 1 0 1 0 0-.01M17 4.5a1 1 0 1 0 0-.01M5 8h4l-1 6v6M15 8h4l1 7h-2v5M16 20v-5"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+let NEAR = {};
+try { NEAR = JSON.parse(localStorage.getItem(NEAR_KEY) || '{}') || {}; } catch (e) { NEAR = {}; }
+function nearOf(id) {
+  const e = NEAR[id];
+  return e && Date.now() - e.at < NEAR_DAYS * 86400000 ? e.s : null;
+}
+function nearHtml(s) {
+  const n = nearOf(s.id);
+  if (!n) return '';
+  const parts = [];
+  if (n.food) parts.push(`<span>${icon('food')}${esc(n.food.name)}</span>`);
+  if (n.cafe) parts.push(`<span>${icon('cafe')}${esc(n.cafe.name)}</span>`);
+  if (n.store) parts.push(`<span>${icon('store')}${esc(n.store.name)}</span>`);
+  else if (n.gas) parts.push(`<span>${icon('gas')}${esc(n.gas.name)}</span>`);
+  if (!parts.length) return '<div class="near none">Rien à manger ni dépanneur à moins de 300 m</div>';
+  if (n.wc) parts.push(`<span>${icon('wc')}toilettes probables</span>`);
+  return `<div class="near">${parts.join('')}</div>`;
+}
+let nearBusy = false;
+async function ensureNear(stations) {
+  const missing = (stations || []).filter((s) => s && s.id && s.lat != null && !nearOf(s.id)).slice(0, 12);
+  if (!missing.length || nearBusy || !navigator.onLine) return;
+  nearBusy = true;
+  try {
+    const r = await fetch(RELAY + '/api/nearby', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stations: missing.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng })) }) });
+    if (!r.ok) return;
+    const data = await r.json();
+    const now = Date.now();
+    let got = 0;
+    for (const [id, sum] of Object.entries(data.near || {})) { NEAR[id] = { at: now, s: sum }; got++; }
+    // On garde au plus 300 bornes en mémoire, les plus récentes.
+    const ids = Object.keys(NEAR).sort((a, b) => NEAR[b].at - NEAR[a].at);
+    ids.slice(300).forEach((id) => delete NEAR[id]);
+    try { localStorage.setItem(NEAR_KEY, JSON.stringify(NEAR)); } catch (e) {}
+    if (got) rerender();
+  } catch (e) { /* les commerces sont un plus : on n'affiche pas d'erreur */ }
+  finally { nearBusy = false; }
+}
+
 function rowHtml(s, role, gap, cls, extra) {
   const plug = s.nacs ? ' · NACS, adaptateur' : '';
   return `<div class="row ${cls || ''}">
@@ -456,6 +511,7 @@ function rowHtml(s, role, gap, cls, extra) {
       <div class="role"><b>${role}</b>${gap ? ' · ' + gap : ''}</div>
       <div class="main"><span class="min">${dur(s.minutes)}</span><span class="km">${s.km != null ? s.km.toLocaleString('fr-CA') + ' km' : ''}</span></div>
       <div class="sub"><b>${s.kw} kW</b> · ${esc(network(s.name))}${plug}<br>${esc(s.address)}</div>
+      ${nearHtml(s)}
       ${chargeHtml(s)}
       ${extra || ''}
     </div>
@@ -539,6 +595,7 @@ function renderWatch(data) {
   const pinned = renderPinned(data.stations, nb);
   lastData = { shown: [nb.before, nb.planned, nb.after].filter(Boolean).concat(pinned) };
   renderAge();
+  ensureNear(lastData.shown);
 }
 
 let lastPick = null;
@@ -557,6 +614,7 @@ function renderPick(data) {
         ${s.id === plannedId ? '<div class="tag">TA BORNE PRÉVUE</div>' : ''}
         <div class="main"><span class="min">${dur(s.minutes)}</span><span class="km">${s.km != null ? s.km.toLocaleString('fr-CA') + ' km' : ''}</span></div>
         <div class="sub"><b>${s.kw} kW</b> · ${esc(network(s.name))}<br>${esc(s.address)}</div>
+        ${nearHtml(s)}
         ${chargeHtml(s)}
       </button>
       ${placesHtml(s)}
@@ -577,6 +635,7 @@ function renderPick(data) {
   }));
   lastData = { shown: data.stations };
   renderAge();
+  ensureNear(data.stations);
 }
 
 // ---------- position ----------
