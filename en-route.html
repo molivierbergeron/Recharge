@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<title>En route — Recharge</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Places libres en direct aux bornes rapides avant, pendant et après l'arrêt prévu">
+<meta name="theme-color" content="#FAFAF8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="En route">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<!--
+  Page « En route » : exception assumée au VISION.md de Recharge (voir ce fichier).
+  Seule cette page parle au relais Cloudflare ; le calculateur (index.html) reste
+  sans réseau ni secret. La clé Google vit uniquement dans le relais.
+-->
+<style>
+  :root{
+    --bg:#FAFAF8; --ink:#1A1A1A; --muted:#6E6E68; --faint:#9A9A93;
+    --line:#E4E4DE; --line-strong:#CFCFC7; --accent:#FF7A00; --tint:#F1F1EC;
+    --red:#D23F3F; --yellow:#C99400; --yellow-band:#F2C230; --green:#23955A; --grey:#A8A8A0;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;background:var(--bg)}
+  body{
+    color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;
+    font-weight:300;font-size:16px;line-height:1.45;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:520px;margin:0 auto;padding:0 20px 48px}
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:20px 0 16px}
+  .brand{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+  .brand small{display:block;font-size:12px;font-weight:300;letter-spacing:.02em;text-transform:none;color:var(--muted);margin-top:4px}
+  .brand small.stale{color:var(--accent)}
+  .back{font-size:13px;color:var(--faint);text-decoration:none;padding:4px 0}
+  button{font:inherit;color:inherit}
+  .refresh{
+    appearance:none;border:1px solid var(--line-strong);background:transparent;padding:8px 12px;
+    font-size:13px;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap
+  }
+  .refresh:active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .refresh svg{width:14px;height:14px}
+  .refresh.spin svg{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  .lbl{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin:20px 0 10px}
+  .trip{font-size:13px;color:var(--muted);margin:0 0 4px}
+
+  /* ---------- liste fine ---------- */
+  .list{border-top:1px solid var(--line)}
+  .row{
+    display:grid;grid-template-columns:4px 1fr auto;column-gap:14px;align-items:stretch;
+    padding:14px 12px 14px 0;border-bottom:1px solid var(--line);transition:opacity .2s;
+  }
+  .row.planned{background:var(--tint)}
+  .band{border-radius:2px;background:var(--grey)}
+  .band.r{background:var(--red)} .band.y{background:var(--yellow-band)} .band.g{background:var(--green)}
+  .role{font-size:11px;letter-spacing:.06em;color:var(--faint);margin-bottom:2px}
+  .role b{font-weight:600;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
+  .main{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .min{font-size:34px;font-weight:600;letter-spacing:-.02em;line-height:1.05}
+  .min span{font-size:16px;font-weight:400;margin-left:2px;letter-spacing:0}
+  .km{font-size:15px;color:var(--muted)}
+  .sub{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.35}
+  .sub b{font-weight:600;color:var(--ink)}
+  .places{text-align:right;align-self:center;min-width:84px}
+  .places .n{font-size:30px;font-weight:600;line-height:1;letter-spacing:-.02em}
+  .places .n span{font-size:16px;font-weight:400;color:var(--muted);letter-spacing:0}
+  .places .t{font-size:12px;color:var(--muted);margin-top:4px}
+  .places.r .n{color:var(--red)} .places.y .n{color:var(--yellow)} .places.g .n{color:var(--green)} .places.u .n{color:var(--grey);font-size:18px}
+  .updating .row{opacity:.45}
+  .near{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted);margin-top:6px}
+  .near span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .near svg{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .near.none{color:var(--faint)}
+
+  .links{display:flex;gap:20px;flex-wrap:wrap;margin-top:16px}
+  .link{appearance:none;border:0;background:none;padding:6px 0;color:var(--muted);text-decoration:underline;text-underline-offset:3px;font-size:14px;cursor:pointer}
+  .note{font-size:13px;color:var(--muted);margin:12px 0}
+  .note.warn{color:var(--accent)}
+  .msg{padding:16px;border:1px solid var(--line-strong);font-size:14px;margin:16px 0}
+
+  /* ---------- choix de destination et de borne ---------- */
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{appearance:none;border:1px solid var(--line-strong);background:transparent;padding:12px 16px;font-size:15px;cursor:pointer}
+  .chip:active,.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .field{display:flex;gap:8px;margin-top:12px}
+  .field input{flex:1;min-width:0;border:1px solid var(--line-strong);background:#fff;padding:12px;font:inherit;font-size:16px;border-radius:0}
+  .go{appearance:none;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 16px;cursor:pointer}
+  .pick{display:grid;grid-template-columns:4px 1fr auto 44px;column-gap:12px;align-items:stretch;border-bottom:1px solid var(--line);padding:12px 0}
+  .pick.is-planned{background:var(--tint)}
+  .pick-go{appearance:none;background:none;border:0;padding:0;text-align:left;cursor:pointer;min-width:0}
+  .pick-go:active{opacity:.6}
+  .pick .min{font-size:22px}
+  .pin{appearance:none;border:0;background:none;padding:0;cursor:pointer;color:var(--line-strong);display:flex;align-items:center;justify-content:center}
+  .pin svg{width:20px;height:20px}
+  .pin[aria-pressed=true]{color:var(--ink)}
+  .unpin{appearance:none;border:0;background:none;padding:4px 0;margin-top:6px;font-size:12px;color:var(--faint);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+  .tag{font-size:11px;color:var(--muted);letter-spacing:.06em}
+  .dest{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 12px;font-size:15px}
+  .dest b{font-weight:600}
+  .dest .link{padding:0;white-space:nowrap}
+  .charge{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:-4px 0 12px;font-size:14px;color:var(--muted)}
+  .charge b{color:var(--ink);font-weight:600}
+  .charge-edit{border:1px solid var(--line-strong);padding:12px;margin:0 0 12px;display:grid;gap:10px}
+  .charge-edit .rowc{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+  .step{display:flex;align-items:center;gap:8px}
+  .step button{appearance:none;width:40px;height:40px;border:1px solid var(--line-strong);background:transparent;font-size:20px;cursor:pointer}
+  .step b{min-width:52px;text-align:center;font-size:20px;font-weight:600}
+  .ctime{font-size:13px;color:var(--ink);margin-top:4px}
+  .ctime span{color:var(--muted)}
+  .routes{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+  .routes .chip{padding:8px 12px;font-size:13px}
+  .donebar{position:sticky;top:0;z-index:4;background:var(--bg);display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);margin-bottom:8px}
+  .donebar span{font-size:13px;color:var(--muted)}
+  .done{appearance:none;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:10px 18px;font-size:14px;cursor:pointer}
+
+  /* ---------- auto-complétion ---------- */
+  .ac{position:relative}
+  .ac-list{position:absolute;left:0;right:0;top:100%;z-index:5;background:#fff;border:1px solid var(--line-strong);border-top:0;margin:0;padding:0;list-style:none}
+  .ac-list button{display:block;width:100%;text-align:left;appearance:none;background:none;border:0;border-top:1px solid var(--line);padding:12px;cursor:pointer;font-size:15px}
+  .ac-list button:active{background:var(--tint)}
+  .ac-list small{display:block;font-size:12px;color:var(--muted)}
+
+  /* ---------- onglets Recharge / En route ---------- */
+  .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding-top:12px}
+  .tabs a{display:block;text-align:center;padding:12px 0 10px;font-size:12px;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
+  [hidden]{display:none!important}
+  .foot{margin-top:32px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);line-height:1.6}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="tabs" aria-label="Pages">
+    <a href="./">Recharge</a>
+    <a href="en-route.html" aria-current="page">En route</a>
+  </nav>
+  <header>
+    <div>
+      <div class="brand">En route<small id="age">—</small></div>
+    </div>
+    <button class="refresh" id="btnRefresh" type="button" aria-label="Actualiser maintenant">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg>
+      Actualiser
+    </button>
+  </header>
+
+  <p class="dest" id="destLine" hidden><span>Vers <b id="destName"></b></span><button class="link" id="destChange" type="button">Changer de destination</button></p>
+  <p class="charge" id="chargeLine" hidden><span id="chargeTxt"></span><button class="link" id="chargeEdit" type="button">Charge à ajouter</button></p>
+  <div class="charge-edit" id="chargeBox" hidden>
+    <div class="rowc"><span>Charge à ajouter (ABRP)</span><span class="step"><button type="button" data-k="add" data-d="-5" aria-label="Moins">−</button><b id="cAdd"></b><button type="button" data-k="add" data-d="5" aria-label="Plus">+</button></span></div>
+    <div class="rowc"><span>En arrivant à la borne vers</span><span class="step"><button type="button" data-k="from" data-d="-5" aria-label="Moins">−</button><b id="cFrom"></b><button type="button" data-k="from" data-d="5" aria-label="Plus">+</button></span></div>
+    <div><span style="font-size:14px">Température pour la charge</span><div class="chips" id="tempChips" style="margin-top:8px"></div></div>
+    <div class="rowc"><button class="link" id="chargeOff" type="button">Ne pas calculer</button><button class="done" id="chargeOk" type="button">OK</button></div>
+  </div>
+
+  <!-- 1. Destination -->
+  <section id="stepDest" hidden>
+    <p class="lbl">Où vas-tu?</p>
+    <div class="chips" id="favs"></div>
+    <div class="ac">
+      <div class="field">
+        <input id="destInput" type="text" placeholder="Autre destination (ville ou adresse)" autocomplete="off" enterkeyhint="go">
+        <button class="go" id="destGo" type="button">OK</button>
+      </div>
+      <ul class="ac-list" id="destAc" hidden></ul>
+    </div>
+    <div id="chaletSetup" hidden>
+      <p class="note">Adresse du chalet, gardée sur ce téléphone seulement :</p>
+      <div class="ac">
+        <div class="field">
+          <input id="chaletInput" type="text" placeholder="Adresse ou ville du chalet" autocomplete="off" enterkeyhint="done">
+          <button class="go" id="chaletGo" type="button">OK</button>
+        </div>
+        <ul class="ac-list" id="chaletAc" hidden></ul>
+      </div>
+    </div>
+    <div id="manualOrigin" hidden>
+      <p class="note">Position non disponible. Où es-tu en ce moment?</p>
+      <div class="field">
+        <input id="originInput" type="text" placeholder="Ville où tu es" autocomplete="off" enterkeyhint="go">
+        <button class="go" id="originGo" type="button">OK</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Choix de la borne prévue -->
+  <section id="stepPick" hidden>
+    <div class="donebar" id="doneBar" hidden><span>Touche le marqueur pour épingler ou retirer</span><button class="done" id="pickDoneTop" type="button">Terminé</button></div>
+    <p class="lbl">Touche la borne prévue par ABRP</p>
+    <p class="trip" id="pickTrip"></p>
+    <div class="routes" id="routes"></div>
+    <p class="note">Le marqueur à droite épingle une borne : elle s’affiche sous l’avant et l’après.</p>
+    <div id="pickList"></div>
+    <div class="links">
+      <button class="link" id="pickDone" type="button" hidden>Revenir à ma borne prévue</button>
+      <button class="link" id="pickBack" type="button">Changer de destination</button>
+    </div>
+  </section>
+
+  <!-- 3. Liste fine : avant, prévue, après -->
+  <section id="stepWatch" hidden>
+    <p class="trip" id="watchTrip"></p>
+    <div class="list" id="watchList"></div>
+    <p class="note" id="watchNote" hidden></p>
+    <div id="pinnedBox" hidden>
+      <p class="lbl">Épinglées</p>
+      <div class="list" id="pinnedList"></div>
+    </div>
+    <div class="links">
+      <button class="link" id="editPins" type="button">Épingler d’autres bornes</button>
+      <button class="link" id="changePlanned" type="button">Changer de borne prévue</button>
+      <button class="link" id="changeDest" type="button">Changer de destination</button>
+    </div>
+  </section>
+
+  <div class="msg" id="msg" hidden></div>
+
+  <p class="foot">
+    Places libres et minutes lues chez Google (avec le trafic), relues chaque minute tant que la page est à l’écran.
+    Ta position sert au calcul et n’est pas enregistrée. Bornes 50 kW et plus, prise CCS ou Tesla (adaptateur).
+  </p>
+</div>
+
+<script>
+"use strict";
+const RELAY = 'https://recharge-en-route.mo-bergeron.workers.dev';
+const REFRESH_MS = 60000;      // une relecture par minute
+const STALE_MIN = 5;          // au-delà, la donnée de Google passe en orange
+const BEFORE_GAP_MIN = 5;     // l'arrêt « avant » doit être au moins 5 min plus tôt
+const STORE = 'recharge-enroute-v1';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- état gardé sur le téléphone (jamais la position) ----------
+let S = { dest: null, chalet: '', planned: null, pins: {}, via: null, viaLabel: '', charge: null, tempIdx: null };
+try { S = Object.assign(S, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
+if (!S.pins || typeof S.pins !== 'object') S.pins = {};
+// Les épingles sont gardées par destination (le chalet et Québec n'ont pas les mêmes bornes).
+const destKey = () => S.dest ? (S.dest.placeId || S.dest.address || S.dest.label) : '';
+const pinsHere = () => S.pins[destKey()] || [];
+const isPinned = (id) => pinsHere().some((p) => p.id === id);
+function togglePin(s) {
+  const k = destKey(); if (!k) return;
+  const list = pinsHere();
+  S.pins[k] = isPinned(s.id) ? list.filter((p) => p.id !== s.id) : list.concat([{ id: s.id, name: s.name, lat: s.lat, lng: s.lng }]).slice(0, 8);
+  save();
+}
+
+let lastData = null, lastReadAt = 0, timer = null, busy = false, manualOrigin = null;
+
+// ---------- fonctions pures (testées dans worker/test) ----------
+function level(s) {
+  if (s.free == null) return 'u';
+  if (s.free === 0) return 'r';
+  if (s.free <= 2) return 'y';
+  return 'g';
+}
+// Avant / prévue / après à partir de la liste triée dans l'ordre de la route.
+function neighbours(stations, plannedId) {
+  const i = stations.findIndex((s) => s.id === plannedId);
+  if (i < 0) return null;
+  const p = stations[i];
+  let before = null;
+  for (let j = i - 1; j >= 0; j--) {
+    if (stations[j].minutes != null && p.minutes != null && stations[j].minutes <= p.minutes - BEFORE_GAP_MIN) { before = stations[j]; break; }
+  }
+  const after = stations.slice(i + 1).find((s) => s.minutes == null || p.minutes == null || s.minutes > p.minutes) || null;
+  return { before, planned: p, after };
+}
+function ago(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return s + ' s';
+  const m = Math.round(s / 60);
+  return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0');
+}
+function dur(min) {
+  if (min == null) return '—';
+  if (min < 60) return min + '<span>min</span>';
+  return Math.floor(min / 60) + '<span>h</span>' + String(min % 60).padStart(2, '0');
+}
+
+// ---------- nom du réseau, sans le bruit des fiches Google ----------
+const NETWORKS = [
+  [/tesla/i, 'Tesla'], [/circuit [ée]lectrique|electric circuit/i, 'Circuit électrique'],
+  [/couche.?tard|circle k/i, 'Couche-Tard'], [/electrify/i, 'Electrify Canada'], [/\bflo\b/i, 'FLO'],
+  [/chargepoint/i, 'ChargePoint'], [/petro.?canada/i, 'Petro-Canada'], [/ecocharge/i, 'EcoCharge'],
+  [/\bivy\b/i, 'Ivy'], [/shell/i, 'Shell Recharge'], [/esso/i, 'Esso'], [/parkland|on the run/i, 'On the Run'],
+  [/sunoco/i, 'Sunoco'], [/\bbp\b/i, 'bp pulse'], [/hydro.?qu[ée]bec/i, 'Hydro-Québec'],
+];
+function network(name) {
+  for (const [re, label] of NETWORKS) if (re.test(name || '')) return label;
+  const rest = String(name || '').replace(/borne(s)? de recharge|station(s)? de recharge|charging station|ev charging|recharge|\s+-\s+/gi, ' ').replace(/\s+/g, ' ').trim();
+  return rest || 'Borne rapide';
+}
+
+// ---------- temps de charge : le moteur du calculateur Recharge (index.html) ----------
+// Même courbe, mêmes pertes et même cran de température que le calculateur, lus dans
+// ses réglages sur ce téléphone. Gardé en lecture seule : En route n'écrit jamais ces réglages.
+const CAR = (() => {
+  const d = {
+    usableKwh: 75, dcLoss: 0.07,
+    curve: [[0, 30, 150], [30, 50, 120], [50, 65, 95], [65, 75, 70], [75, 85, 55], [85, 90, 34], [90, 100, 12]],
+    temps: [[1, null], [0.95, null], [0.85, 70], [1, 40], [1, 25]],
+    tempIdx: (() => { const m = new Date().getMonth(); return [5, 6, 7, 8].includes(m) ? 0 : [4, 9].includes(m) ? 1 : [2, 3, 10].includes(m) ? 2 : 3; })(),
+    preheat: false, preheatShift: 2,
+  };
+  const num = (v) => typeof v === 'number' && isFinite(v);
+  try {
+    const c = JSON.parse(localStorage.getItem('recharge.config.v2') || 'null');
+    if (c) {
+      if (c.battery && num(c.battery.usableKwh)) d.usableKwh = c.battery.usableKwh;
+      if (c.battery && num(c.battery.dcLoss)) d.dcLoss = c.battery.dcLoss;
+      if (Array.isArray(c.curve)) c.curve.forEach((seg, i) => { if (d.curve[i] && seg && num(seg.kw)) d.curve[i][2] = seg.kw; });
+      if (Array.isArray(c.temps)) c.temps.forEach((t, i) => { if (d.temps[i] && t) { if (num(t.dcFactor)) d.temps[i][0] = t.dcFactor; if (num(t.dcCap) || t.dcCap === null) d.temps[i][1] = t.dcCap; } });
+      if (num(c.preheatShift)) d.preheatShift = c.preheatShift;
+    }
+    const u = JSON.parse(localStorage.getItem('recharge.ui.v1') || 'null');
+    if (u && num(u.tempIdx)) d.tempIdx = u.tempIdx;
+    if (u && typeof u.preheat === 'boolean') d.preheat = u.preheat;
+  } catch (e) {}
+  return d;
+})();
+// Température : par défaut celle qu'il fait dehors en ce moment là où tu es (lue au
+// chargement de la page chez Open-Meteo, position arrondie à ~10 km), sinon le cran
+// choisi à la main ici. Mêmes crans que le calculateur.
+const TEMP_LABELS = ['Été', 'Frais', 'Froid', 'Très froid', 'Extrême'];
+let outsideC = null;
+function tempIdxFromC(c) { return c > 15 ? 0 : c >= 5 ? 1 : c >= -10 ? 2 : c >= -20 ? 3 : 4; }
+function currentTempIdx() {
+  if (S.tempIdx != null) return S.tempIdx;
+  if (outsideC != null) return tempIdxFromC(outsideC);
+  return CAR.tempIdx;   // sans lecture : le cran du calculateur
+}
+async function readOutside(pos) {
+  if (outsideC != null || !pos || pos.lat == null) return;
+  try {
+    const u = 'https://api.open-meteo.com/v1/forecast?current=temperature_2m&latitude=' + pos.lat.toFixed(1) + '&longitude=' + pos.lng.toFixed(1);
+    const r = await fetch(u);
+    const d = await r.json();
+    const c = d && d.current && d.current.temperature_2m;
+    if (typeof c === 'number') { outsideC = c; renderChargeLine(); if (S.charge) rerender(); }
+  } catch (e) {}
+}
+function tempText() {
+  const i = currentTempIdx();
+  if (S.tempIdx != null) return TEMP_LABELS[i] + ' (choisi)';
+  if (outsideC != null) return Math.round(outsideC) + ' °C · ' + TEMP_LABELS[i].toLowerCase();
+  return TEMP_LABELS[i] + ' (calculateur)';
+}
+
+// Minutes pour passer de `from` à `from + add` % sur une borne DC de `kw` kW.
+function chargeMinutes(kw, from, add) {
+  const t0 = currentTempIdx();
+  const ti = CAR.preheat ? Math.max(0, t0 - CAR.preheatShift) : t0;
+  const [factor, cap] = CAR.temps[ti] || [1, null];
+  const real = kw <= 50 ? 0.98 : 0.90;               // facteurs réels des bornes du calculateur
+  const pStation = kw * real;
+  const step = CAR.usableKwh / 100, yieldRatio = 1 - CAR.dcLoss;
+  let min = 0;
+  for (let soc = Math.round(from); soc < Math.min(100, Math.round(from + add)); soc++) {
+    const seg = CAR.curve.find((c) => soc >= c[0] && soc < c[1]) || CAR.curve[CAR.curve.length - 1];
+    const p = Math.min(seg[2] * factor, pStation, cap == null ? Infinity : cap) * yieldRatio;
+    if (!(p > 0.2)) return null;
+    min += step / p * 60;
+  }
+  return Math.round(min);
+}
+function chargeHtml(s) {
+  if (!S.charge || !s.kw) return '';
+  const m = chargeMinutes(s.kw, S.charge.from, S.charge.add);
+  if (m == null) return '';
+  const to = Math.min(100, S.charge.from + S.charge.add);
+  return `<div class="ctime">≈ ${dur(m).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()} de charge <span>pour aller de ${S.charge.from}&nbsp;% à ${to}&nbsp;%</span></div>`;
+}
+function renderChargeLine() {
+  const c = S.charge;
+  $('chargeTxt').innerHTML = c ? `Charge à ajouter : <b>+${c.add} %</b> depuis ${c.from} % · ${esc(tempText())}` : 'Temps de charge non calculé';
+  $('chargeEdit').textContent = c ? 'Modifier' : 'Charge à ajouter';
+}
+let draft = null, draftTemp = null;
+function renderTempChips() {
+  const auto = outsideC != null ? 'Auto · ' + Math.round(outsideC) + ' °C' : 'Auto';
+  const opts = [{ i: null, label: auto }].concat(TEMP_LABELS.map((l, i) => ({ i, label: l })));
+  $('tempChips').innerHTML = opts.map((o) => `<button class="chip" type="button" data-i="${o.i == null ? '' : o.i}" aria-pressed="${o.i === draftTemp}">${esc(o.label)}</button>`).join('');
+  $('tempChips').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    draftTemp = b.dataset.i === '' ? null : +b.dataset.i; renderTempChips();
+  }));
+}
+function openCharge() {
+  draft = S.charge ? { ...S.charge } : { add: 20, from: 20 };
+  $('cAdd').textContent = '+' + draft.add + ' %'; $('cFrom').textContent = draft.from + ' %';
+  draftTemp = S.tempIdx;
+  renderTempChips();
+  $('chargeBox').hidden = false; $('chargeLine').hidden = true;
+}
+function closeCharge() { $('chargeBox').hidden = true; $('chargeLine').hidden = false; renderChargeLine(); if (lastResponse || lastPick) rerender(); }
+
+// ---------- rendu ----------
+function show(step) {
+  for (const id of ['stepDest', 'stepPick', 'stepWatch']) $(id).hidden = id !== step;
+  $('destLine').hidden = step === 'stepDest' || !S.dest;
+  // « Charge à ajouter » : sous l'adresse quand on choisit la destination, sous la destination ensuite.
+  const line = $('chargeLine'), box = $('chargeBox');
+  if (step === 'stepDest') { $('stepDest').append(line, box); line.hidden = false; }
+  else { $('destLine').after(line, box); line.hidden = !S.dest; }
+  box.hidden = true;
+  renderChargeLine();
+  if (S.dest) $('destName').textContent = S.dest.label;
+}
+
+// Choix de la route : Google propose ses variantes; celle touchée est gardée par un point de passage.
+function renderRoutes(data) {
+  const box = $('routes');
+  const tripTxt = (r) => `${r.label ? 'Par ' + esc(r.label) + ' · ' : ''}${dur(r.minutes).replace(/<[^>]+>/g, ' ').trim()}`;
+  if (S.via) {
+    box.innerHTML = `<button class="chip" type="button" aria-pressed="true">${tripTxt(data.trip)}</button>
+      <button class="link" type="button" id="routeReset">Autre route</button>`;
+    $('routeReset').addEventListener('click', () => { S.via = null; S.viaLabel = ''; save(); load('pick'); });
+    return;
+  }
+  const routes = data.routes || [];
+  // On fige tout de suite la route affichée : sans ça, Google peut proposer l'autre
+  // à la relecture suivante et la borne prévue disparaîtrait.
+  if (routes[0] && routes[0].via) { S.via = routes[0].via; S.viaLabel = routes[0].label; save(); }
+  if (routes.length < 2) { box.innerHTML = ''; return; }
+  box.innerHTML = routes.map((r, i) => `<button class="chip" type="button" data-i="${i}" aria-pressed="${i === 0}">${tripTxt(r)}</button>`).join('');
+  box.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    const r = routes[+b.dataset.i];
+    if (+b.dataset.i === 0) return;
+    S.via = r.via; S.viaLabel = r.label; save();
+    $('pickList').innerHTML = '<p class="note">Je cherche les bornes sur cette route…</p>';
+    load('pick');
+  }));
+}
+function message(text) { $('msg').hidden = !text; $('msg').textContent = text || ''; }
+
+function placesHtml(s) {
+  const lv = level(s);
+  if (lv === 'u') return `<div class="places u"><div class="n">inconnu</div><div class="t">${s.total} bornes · pas de direct</div></div>`;
+  // Toutes en panne : ce n'est pas « complet », la borne est hors service.
+  if (s.free === 0 && s.out && s.out >= s.total) {
+    return `<div class="places r"><div class="n">0<span>/${s.total}</span></div><div class="t">toutes en panne</div></div>`;
+  }
+  const out = s.out ? ` · ${s.out} en panne` : '';
+  return `<div class="places ${lv}"><div class="n">${s.free}<span>/${s.total}</span></div><div class="t">${s.free === 0 ? 'complet' : (s.free === 1 ? 'libre' : 'libres')}${out}</div></div>`;
+}
+// ---------- ce qu'il y a près de la borne ----------
+const NEAR_KEY = 'recharge-enroute-near-v1';
+const NEAR_DAYS = 7;
+const ICON = {
+  food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"/>',
+  cafe: '<path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10h2a2 2 0 0 1 0 4h-2M8 3v3M12 3v3"/>',
+  store: '<path d="M5 8h14l-1.5 11h-11zM9 8a3 3 0 0 1 6 0"/>',
+  gas: '<path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M4 21h12M7 9h6M15 8l3 3v7a1.5 1.5 0 0 0 3 0v-8l-3-3"/>',
+  wc: '<path d="M7 4.5a1 1 0 1 0 0-.01M17 4.5a1 1 0 1 0 0-.01M5 8h4l-1 6v6M15 8h4l1 7h-2v5M16 20v-5"/>',
+};
+const icon = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+let NEAR = {};
+try { NEAR = JSON.parse(localStorage.getItem(NEAR_KEY) || '{}') || {}; } catch (e) { NEAR = {}; }
+function nearOf(id) {
+  const e = NEAR[id];
+  return e && Date.now() - e.at < NEAR_DAYS * 86400000 ? e.s : null;
+}
+function nearHtml(s) {
+  const n = nearOf(s.id);
+  if (!n) return '';
+  const parts = [];
+  if (n.food) parts.push(`<span>${icon('food')}${esc(n.food.name)}</span>`);
+  if (n.cafe) parts.push(`<span>${icon('cafe')}${esc(n.cafe.name)}</span>`);
+  if (n.store) parts.push(`<span>${icon('store')}${esc(n.store.name)}</span>`);
+  else if (n.gas) parts.push(`<span>${icon('gas')}${esc(n.gas.name)}</span>`);
+  if (!parts.length) return '<div class="near none">Rien à manger ni dépanneur à moins de 300 m</div>';
+  if (n.wc) parts.push(`<span>${icon('wc')}toilettes probables</span>`);
+  return `<div class="near">${parts.join('')}</div>`;
+}
+let nearBusy = false;
+async function ensureNear(stations) {
+  const missing = (stations || []).filter((s) => s && s.id && s.lat != null && !nearOf(s.id)).slice(0, 12);
+  if (!missing.length || nearBusy || !navigator.onLine) return;
+  nearBusy = true;
+  try {
+    const r = await fetch(RELAY + '/api/nearby', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ stations: missing.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng })) }) });
+    if (!r.ok) return;
+    const data = await r.json();
+    const now = Date.now();
+    let got = 0;
+    for (const [id, sum] of Object.entries(data.near || {})) { NEAR[id] = { at: now, s: sum }; got++; }
+    // On garde au plus 300 bornes en mémoire, les plus récentes.
+    const ids = Object.keys(NEAR).sort((a, b) => NEAR[b].at - NEAR[a].at);
+    ids.slice(300).forEach((id) => delete NEAR[id]);
+    try { localStorage.setItem(NEAR_KEY, JSON.stringify(NEAR)); } catch (e) {}
+    if (got) rerender();
+  } catch (e) { /* les commerces sont un plus : on n'affiche pas d'erreur */ }
+  finally { nearBusy = false; }
+}
+
+function rowHtml(s, role, gap, cls, extra) {
+  const plug = s.nacs ? ' · NACS, adaptateur' : '';
+  return `<div class="row ${cls || ''}">
+    <div class="band ${level(s)}"></div>
+    <div>
+      <div class="role"><b>${role}</b>${gap ? ' · ' + gap : ''}</div>
+      <div class="main"><span class="min">${dur(s.minutes)}</span><span class="km">${s.km != null ? s.km.toLocaleString('fr-CA') + ' km' : ''}</span></div>
+      <div class="sub"><b>${s.kw} kW</b> · ${esc(network(s.name))}${plug}<br>${esc(s.address)}</div>
+      ${nearHtml(s)}
+      ${chargeHtml(s)}
+      ${extra || ''}
+    </div>
+    ${placesHtml(s)}
+  </div>`;
+}
+
+function gapText(s, p) {
+  if (s.minutes == null || p.minutes == null) return '';
+  const d = s.minutes - p.minutes;
+  if (d === 0) return 'même moment que la prévue';
+  return Math.abs(d) + ' min plus ' + (d < 0 ? 'tôt' : 'tard');
+}
+
+function renderPinned(stations, nb) {
+  const pins = pinsHere();
+  $('pinnedBox').hidden = !pins.length;
+  if (!pins.length) { $('pinnedList').innerHTML = ''; return []; }
+  const shownIds = new Set(nb ? [nb.before, nb.planned, nb.after].filter(Boolean).map((s) => s.id) : []);
+  const found = [];
+  const html = pins.map((p) => {
+    const s = stations.find((x) => x.id === p.id);
+    const btn = `<button class="unpin" type="button" data-id="${esc(p.id)}">Retirer</button>`;
+    if (!s) return `<div class="row"><div class="band"></div><div><div class="role"><b>Épinglée</b> · plus sur le trajet devant toi</div>
+      <div class="sub">${esc(network(p.name))}</div>${btn}</div><div></div></div>`;
+    found.push(s);
+    const tag = shownIds.has(s.id) ? 'aussi affichée plus haut' : (nb ? gapText(s, nb.planned) : '');
+    return rowHtml(s, 'Épinglée', tag, '', btn);
+  });
+  $('pinnedList').innerHTML = html.join('');
+  $('pinnedList').querySelectorAll('.unpin').forEach((b) => b.addEventListener('click', () => {
+    togglePin({ id: b.dataset.id });
+    renderWatch(lastResponse);
+  }));
+  return found;
+}
+
+function renderAge() {
+  if (!lastData) { $('age').textContent = '—'; return; }
+  const read = 'lu il y a ' + ago(Date.now() - lastReadAt);
+  const times = lastData.shown.map((s) => s.updatedAt).filter(Boolean).map((t) => Date.parse(t));
+  let txt = read, stale = false;
+  if (times.length) {
+    const oldest = Math.min(...times);
+    const age = Date.now() - oldest;
+    stale = age > STALE_MIN * 60000;
+    txt += ' · places mises à jour il y a ' + ago(age);
+  }
+  if (!navigator.onLine) { txt = 'pas de réseau · ' + txt; stale = true; }
+  $('age').textContent = txt;
+  $('age').className = stale ? 'stale' : '';
+}
+
+let lastResponse = null;
+function renderWatch(data) {
+  lastResponse = data;
+  const nb = neighbours(data.stations, S.planned && S.planned.id);
+  const trip = `Trajet restant : ${dur(data.trip.minutes).replace(/<[^>]+>/g, ' ').trim()} · ${data.trip.km} km${data.trip.label ? ' · par ' + data.trip.label : ''}`;
+  $('watchTrip').textContent = trip;
+  if (!nb) {
+    lastData = { shown: [] };
+    $('watchList').innerHTML = '';
+    $('watchNote').hidden = false;
+    $('watchNote').className = 'note warn';
+    $('watchNote').textContent = 'Ta borne prévue n’est plus sur le trajet devant toi. Touche « Changer de borne prévue ».';
+    lastData = { shown: renderPinned(data.stations, null) };
+    renderAge();
+    return;
+  }
+  const rows = [];
+  if (nb.before) rows.push(rowHtml(nb.before, 'Avant', (nb.planned.minutes - nb.before.minutes) + ' min plus tôt'));
+  rows.push(rowHtml(nb.planned, 'Prévue', '', 'planned'));
+  if (nb.after) rows.push(rowHtml(nb.after, 'Après', (nb.after.minutes - nb.planned.minutes) + ' min plus tard'));
+  $('watchList').innerHTML = rows.join('');
+  const notes = [];
+  if (!nb.before) notes.push('Aucune borne rapide au moins 5 min avant la prévue.');
+  if (!nb.after) notes.push('Aucune borne rapide après la prévue avant ta destination.');
+  $('watchNote').hidden = !notes.length;
+  $('watchNote').className = 'note';
+  $('watchNote').textContent = notes.join(' ');
+  const pinned = renderPinned(data.stations, nb);
+  lastData = { shown: [nb.before, nb.planned, nb.after].filter(Boolean).concat(pinned) };
+  renderAge();
+  ensureNear(lastData.shown);
+}
+
+let lastPick = null;
+function rerender() { if (currentMode() === 'watch' && lastResponse) renderWatch(lastResponse); else if (currentMode() === 'pick' && lastPick) renderPick(lastPick); }
+function renderPick(data) {
+  lastPick = data;
+  renderRoutes(data);
+  $('doneBar').hidden = !(S.planned && S.planned.id);
+  $('pickTrip').textContent = `${data.trip.km} km · ${data.stations.length} bornes rapides sur cette route`;
+  if (!data.stations.length) { $('pickList').innerHTML = '<p class="note">Aucune borne rapide trouvée sur ce trajet.</p>'; return; }
+  const plannedId = S.planned && S.planned.id;
+  const PIN = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M15 3l6 6-3 1-3 3 1 5-2 2-4-4-5 5-1-1 5-5-4-4 2-2 5 1 3-3z"/></svg>';
+  $('pickList').innerHTML = data.stations.map((s, i) => `<div class="pick${s.id === plannedId ? ' is-planned' : ''}">
+      <div class="band ${level(s)}"></div>
+      <button class="pick-go" type="button" data-i="${i}">
+        ${s.id === plannedId ? '<div class="tag">TA BORNE PRÉVUE</div>' : ''}
+        <div class="main"><span class="min">${dur(s.minutes)}</span><span class="km">${s.km != null ? s.km.toLocaleString('fr-CA') + ' km' : ''}</span></div>
+        <div class="sub"><b>${s.kw} kW</b> · ${esc(network(s.name))}<br>${esc(s.address)}</div>
+        ${nearHtml(s)}
+        ${chargeHtml(s)}
+      </button>
+      ${placesHtml(s)}
+      <button class="pin" type="button" data-i="${i}" aria-pressed="${isPinned(s.id)}" aria-label="Épingler cette borne">${PIN}</button>
+    </div>`).join('');
+  $('pickList').querySelectorAll('.pin').forEach((b) => b.addEventListener('click', () => {
+    togglePin(data.stations[+b.dataset.i]);
+    b.setAttribute('aria-pressed', String(isPinned(data.stations[+b.dataset.i].id)));
+  }));
+  $('pickDone').hidden = !plannedId;
+  $('pickList').querySelectorAll('.pick-go').forEach((b) => b.addEventListener('click', () => {
+    const s = data.stations[+b.dataset.i];
+    S.planned = { id: s.id, name: s.name, lat: s.lat, lng: s.lng };
+    save();
+    renderWatch(data);
+    show('stepWatch');
+    schedule();
+  }));
+  lastData = { shown: data.stations };
+  renderAge();
+  ensureNear(data.stations);
+}
+
+// ---------- position ----------
+function position() {
+  if (manualOrigin) return Promise.resolve({ address: manualOrigin });
+  return new Promise((resolve, reject) => {
+    if (!navigator.geolocation) return reject(new Error('nogeo'));
+    navigator.geolocation.getCurrentPosition(
+      (p) => resolve({ lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }),
+      (e) => reject(e), { enableHighAccuracy: true, maximumAge: 15000, timeout: 12000 });
+  });
+}
+
+// ---------- lecture ----------
+async function load(mode) {
+  if (busy || !S.dest) return;
+  busy = true;
+  $('btnRefresh').classList.add('spin');
+  document.body.classList.add('updating');
+  message('');
+  try {
+    if (!navigator.onLine) throw new Error('Pas de réseau. Les chiffres affichés sont les derniers lus.');
+    let origin;
+    try { origin = await position(); readOutside(origin); }
+    catch (e) {
+      $('manualOrigin').hidden = false;
+      show('stepDest');
+      throw new Error('Ta position n’est pas disponible. Autorise la localisation pour cette page dans Safari (aA → Réglages du site web → Localisation → Autoriser), ou tape la ville où tu es.');
+    }
+    const destination = S.dest.placeId ? { placeId: S.dest.placeId }
+      : S.dest.lat != null ? { lat: S.dest.lat, lng: S.dest.lng } : { address: S.dest.address };
+    const body = { origin, destination };
+    if (S.via) body.via = S.via; else if (mode === 'pick') body.alternatives = true;
+    if (mode === 'watch' && S.planned && S.planned.lat != null) {
+      // On coupe le tracé après la plus loin des bornes suivies (prévue et épinglées).
+      body.focus = [S.planned].concat(pinsHere()).filter((p) => p.lat != null).map((p) => ({ lat: p.lat, lng: p.lng }));
+    }
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 30000);
+    const r = await fetch(RELAY + '/api/route', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+    clearTimeout(t);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || ('Le relais a répondu ' + r.status));
+    lastReadAt = Date.now();
+    if (mode === 'watch') renderWatch(data); else renderPick(data);
+  } catch (e) {
+    message(e.name === 'AbortError' ? 'Google n’a pas répondu à temps. Réessaie avec Actualiser.' : e.message);
+    renderAge();
+  } finally {
+    busy = false;
+    $('btnRefresh').classList.remove('spin');
+    document.body.classList.remove('updating');
+  }
+}
+
+function currentMode() { return !$('stepWatch').hidden ? 'watch' : (!$('stepPick').hidden ? 'pick' : null); }
+function schedule() {
+  clearInterval(timer);
+  timer = setInterval(() => { if (document.visibilityState === 'visible' && currentMode() === 'watch') load('watch'); }, REFRESH_MS);
+}
+
+// ---------- destination ----------
+function favs() {
+  const list = [
+    { key: 'chalet', label: 'Chalet', chalet: S.chalet || null },
+    { key: 'quebec', label: 'Québec', address: 'Québec, QC' },
+  ];
+  $('favs').innerHTML = list.map((f) => `<button class="chip" type="button" data-k="${f.key}">${f.label}</button>`).join('');
+  $('favs').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
+    const f = list.find((x) => x.key === b.dataset.k);
+    if (f.key === 'chalet' && !S.chalet) { $('chaletSetup').hidden = false; $('chaletInput').focus(); return; }
+    if (f.key === 'chalet') {
+      const c = S.chalet;
+      setDest(typeof c === 'string' ? { label: 'Chalet', address: c } : { label: 'Chalet', placeId: c.placeId, address: c.text });
+      return;
+    }
+    setDest({ label: f.label, address: f.address });
+  }));
+}
+function setDest(d) {
+  S.dest = d; S.planned = null; S.via = null; S.viaLabel = ''; save();
+  $('destAc').hidden = true; $('chaletAc').hidden = true;
+  show('stepPick');
+  $('pickList').innerHTML = '<p class="note">Je cherche les bornes rapides sur ton trajet…</p>';
+  load('pick');
+}
+
+// ---------- auto-complétion (Google, par le relais) ----------
+function newSession() { return Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join(''); }
+function autocomplete(input, list, onPick) {
+  let t = null, seq = 0, session = newSession();
+  input.addEventListener('input', () => {
+    clearTimeout(t);
+    const q = input.value.trim();
+    if (q.length < 3) { list.hidden = true; return; }
+    t = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const r = await fetch(RELAY + '/api/autocomplete', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ q, session }) });
+        const data = await r.json();
+        if (my !== seq) return;
+        const sug = data.suggestions || [];
+        list.innerHTML = sug.map((s, i) => `<li><button type="button" data-i="${i}">${esc(s.main)}<small>${esc(s.secondary)}</small></button></li>`).join('');
+        list.hidden = !sug.length;
+        list.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+          const s = sug[+b.dataset.i];
+          input.value = s.main; list.hidden = true; session = newSession();
+          onPick({ placeId: s.placeId, label: s.main, text: s.main + (s.secondary ? ', ' + s.secondary : '') });
+        }));
+      } catch (e) { list.hidden = true; }   // sans suggestions, on peut toujours taper l'adresse et faire OK
+    }, 250);
+  });
+}
+autocomplete($('destInput'), $('destAc'), (s) => setDest({ label: s.label, placeId: s.placeId, address: s.text }));
+autocomplete($('chaletInput'), $('chaletAc'), (s) => {
+  S.chalet = { placeId: s.placeId, text: s.text }; save(); $('chaletSetup').hidden = true; favs();
+  setDest({ label: 'Chalet', placeId: s.placeId, address: s.text });
+});
+
+$('destGo').addEventListener('click', () => { const v = $('destInput').value.trim(); if (v) setDest({ label: v, address: v }); });
+$('destInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('destGo').click(); });
+$('chaletGo').addEventListener('click', () => {
+  const v = $('chaletInput').value.trim(); if (!v) return;
+  S.chalet = v; save(); $('chaletSetup').hidden = true; favs();
+  setDest({ label: 'Chalet', address: v });
+});
+$('originGo').addEventListener('click', () => {
+  const v = $('originInput').value.trim(); if (!v) return;
+  manualOrigin = v; $('manualOrigin').hidden = true;
+  if (S.dest) { if (S.planned) { show('stepWatch'); load('watch'); schedule(); } else { show('stepPick'); load('pick'); } }
+});
+$('pickBack').addEventListener('click', () => { show('stepDest'); });
+$('changeDest').addEventListener('click', () => { clearInterval(timer); show('stepDest'); });
+$('changePlanned').addEventListener('click', () => { clearInterval(timer); show('stepPick'); load('pick'); });
+$('editPins').addEventListener('click', () => { clearInterval(timer); show('stepPick'); load('pick'); });
+$('pickDone').addEventListener('click', () => { show('stepWatch'); load('watch'); schedule(); });
+$('pickDoneTop').addEventListener('click', () => { show('stepWatch'); load('watch'); schedule(); });
+$('destChange').addEventListener('click', () => { clearInterval(timer); show('stepDest'); });
+$('chargeEdit').addEventListener('click', openCharge);
+$('chargeBox').querySelectorAll('.step button').forEach((b) => b.addEventListener('click', () => {
+  const k = b.dataset.k, d = +b.dataset.d;
+  draft[k] = k === 'add' ? Math.max(5, Math.min(90, draft[k] + d)) : Math.max(0, Math.min(90, draft[k] + d));
+  $('cAdd').textContent = '+' + draft.add + ' %'; $('cFrom').textContent = draft.from + ' %';
+}));
+$('chargeOk').addEventListener('click', () => { S.charge = draft; S.tempIdx = draftTemp; save(); closeCharge(); });
+$('chargeOff').addEventListener('click', () => { S.charge = null; save(); closeCharge(); });
+$('btnRefresh').addEventListener('click', () => { const m = currentMode(); if (m) load(m); });
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentMode() === 'watch') load('watch');
+});
+window.addEventListener('online', renderAge);
+window.addEventListener('offline', renderAge);
+setInterval(renderAge, 15000);
+
+// ---------- démarrage ----------
+favs();
+if (S.dest && S.planned) { show('stepWatch'); $('watchList').innerHTML = '<p class="note">Lecture en cours…</p>'; load('watch'); schedule(); }
+else if (S.dest) { show('stepPick'); load('pick'); }
+else show('stepDest');
+
+// Mise à jour : on demande au service worker de vérifier s'il y a une nouvelle version
+// à chaque ouverture, et la page se recharge une fois quand la nouvelle prend le relais.
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+  }).catch(() => {});
+}
+
+// Compteur de visites partagé avec le calculateur (aucune position, aucun texte libre).
+window.goatcounter = { path: (p) => { try { return localStorage.getItem('gc-owner') ? 'owner' + p : p; } catch (e) { return p; } } };
+</script>
+<script data-goatcounter="https://mobergeron.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
