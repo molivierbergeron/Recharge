@@ -144,7 +144,7 @@ Page à part (`en-route.html`), onglet « En route » en haut de Recharge. Tu to
 qu'ABRP propose ; la page montre l'avant, la prévue et l'après : minutes et km depuis ta position
 (avec le trafic), places libres sur le total (rouge à 0, jaune à 1 ou 2, vert au-delà, gris sans
 données en direct), puissance et nom. Relecture à l'ouverture, chaque minute et avec Actualiser.
-Les adresses se complètent pendant la saisie. Dans la liste des bornes, le marqueur à droite épingle
+Les adresses se complètent pendant la saisie. Raccourcis : Domicile, Chalet et Québec ; les adresses du domicile et du chalet se tapent une fois et restent sur le téléphone (jamais dans ce dépôt, qui est public). Dans la liste des bornes, le marqueur à droite épingle
 une borne : elle s'affiche sous l'avant et l'après (épingles gardées par destination, sur le téléphone).
 Quand Google propose plusieurs routes (ex. la 40 ou la 20 vers Québec), tu touches la tienne ;
 elle est gardée par un point de passage pour les relectures.

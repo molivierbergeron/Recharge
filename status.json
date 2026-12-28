@@ -301,6 +301,17 @@
        "result": "Sous chaque borne, une ligne d'icônes donne le resto, le café et le dépanneur les plus proches à moins de 300 m, avec « toilettes probables »."
       },
       {
+       "id": "r-enroute-domicile",
+       "title": "Raccourci Domicile",
+       "status": "fait",
+       "done_on": "2026-12-28",
+       "owner": "ia",
+       "benefit": "experience",
+       "phase": "amelioration",
+       "effort": "XS",
+       "result": "Un bouton Domicile à côté de Chalet et Québec ; l'adresse se tape une fois et reste sur le téléphone seulement."
+      },
+      {
        "id": "r-enroute-essai",
        "title": "Essayer En route sur un vrai trajet",
        "status": "fait",
@@ -507,8 +518,8 @@
   }
  ],
  "plan": {
-  "version": 10,
-  "updated_at": "2026-12-23T16:20",
+  "version": 11,
+  "updated_at": "2026-12-28T10:15",
   "updated_by": "Claude",
   "priorities_validated": false,
   "changes": [
@@ -551,14 +562,24 @@
     "version": 10,
     "date": "2026-12-23",
     "summary": "En route : premier essai réussi, et ligne d'icônes avec les commerces près de chaque borne."
+   },
+   {
+    "version": 11,
+    "date": "2026-12-28",
+    "summary": "En route : raccourci Domicile, adresse gardée sur le téléphone."
    }
   ]
  },
  "history": [
   {
-   "date": "2026-12-23",
-   "title": "En route : ce qu'il y a près de chaque borne (restos, cafés, dépanneurs)",
+   "date": "2026-12-28",
+   "title": "En route : raccourci Domicile (adresse gardée sur le téléphone)",
    "pr": null
+  },
+  {
+   "date": "2026-12-23",
+   "title": "En route : ce qu'il y a près de chaque borne",
+   "pr": 13
   },
   {
    "date": "2026-12-21",
@@ -651,9 +672,9 @@
    "subject": "Mesure d'audience GoatCounter"
   },
   "last_human_commit": {
-   "sha": "f9983c7",
-   "date": "2026-12-23",
-   "subject": "En route : ce qu'il y a près de chaque borne (restos, cafés, dépanneurs)"
+   "sha": "030f6e0",
+   "date": "2026-12-28",
+   "subject": "En route : raccourci Domicile (adresse gardée sur le téléphone)"
   },
   "commits_30d": 1,
   "human_commits_30d": 1,

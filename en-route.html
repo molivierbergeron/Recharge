@@ -170,14 +170,14 @@
       </div>
       <ul class="ac-list" id="destAc" hidden></ul>
     </div>
-    <div id="chaletSetup" hidden>
-      <p class="note">Adresse du chalet, gardée sur ce téléphone seulement :</p>
+    <div id="placeSetup" hidden>
+      <p class="note" id="placeNote">Adresse, gardée sur ce téléphone seulement :</p>
       <div class="ac">
         <div class="field">
-          <input id="chaletInput" type="text" placeholder="Adresse ou ville du chalet" autocomplete="off" enterkeyhint="done">
-          <button class="go" id="chaletGo" type="button">OK</button>
+          <input id="placeInput" type="text" placeholder="Adresse ou ville" autocomplete="off" enterkeyhint="done">
+          <button class="go" id="placeGo" type="button">OK</button>
         </div>
-        <ul class="ac-list" id="chaletAc" hidden></ul>
+        <ul class="ac-list" id="placeAc" hidden></ul>
       </div>
     </div>
     <div id="manualOrigin" hidden>
@@ -239,7 +239,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 // ---------- état gardé sur le téléphone (jamais la position) ----------
-let S = { dest: null, chalet: '', planned: null, pins: {}, via: null, viaLabel: '', charge: null, tempIdx: null };
+let S = { dest: null, chalet: '', home: '', planned: null, pins: {}, via: null, viaLabel: '', charge: null, tempIdx: null };
 try { S = Object.assign(S, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) {} };
 if (!S.pins || typeof S.pins !== 'object') S.pins = {};
@@ -698,18 +698,32 @@ function schedule() {
 }
 
 // ---------- destination ----------
+// Domicile et chalet : l'adresse est gardée sur ce téléphone seulement (jamais dans le code, qui est public).
+const SAVED = { home: { label: 'Domicile', what: 'du domicile' }, chalet: { label: 'Chalet', what: 'du chalet' } };
+let setupKey = null;
+function savedDest(key) {
+  const c = S[key], label = SAVED[key].label;
+  return typeof c === 'string' ? { label, address: c } : { label, placeId: c.placeId, address: c.text };
+}
+function openSetup(key) {
+  setupKey = key;
+  $('placeNote').textContent = 'Adresse ' + SAVED[key].what + ', gardée sur ce téléphone seulement :';
+  $('placeInput').placeholder = 'Adresse ou ville ' + SAVED[key].what;
+  $('placeInput').value = '';
+  $('placeSetup').hidden = false; $('placeInput').focus();
+}
 function favs() {
   const list = [
-    { key: 'chalet', label: 'Chalet', chalet: S.chalet || null },
+    { key: 'home', label: 'Domicile' },
+    { key: 'chalet', label: 'Chalet' },
     { key: 'quebec', label: 'Québec', address: 'Québec, QC' },
   ];
   $('favs').innerHTML = list.map((f) => `<button class="chip" type="button" data-k="${f.key}">${f.label}</button>`).join('');
   $('favs').querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => {
     const f = list.find((x) => x.key === b.dataset.k);
-    if (f.key === 'chalet' && !S.chalet) { $('chaletSetup').hidden = false; $('chaletInput').focus(); return; }
-    if (f.key === 'chalet') {
-      const c = S.chalet;
-      setDest(typeof c === 'string' ? { label: 'Chalet', address: c } : { label: 'Chalet', placeId: c.placeId, address: c.text });
+    if (SAVED[f.key]) {
+      if (!S[f.key]) { openSetup(f.key); return; }
+      setDest(savedDest(f.key));
       return;
     }
     setDest({ label: f.label, address: f.address });
@@ -717,7 +731,7 @@ function favs() {
 }
 function setDest(d) {
   S.dest = d; S.planned = null; S.via = null; S.viaLabel = ''; save();
-  $('destAc').hidden = true; $('chaletAc').hidden = true;
+  $('destAc').hidden = true; $('placeAc').hidden = true; $('placeSetup').hidden = true;
   show('stepPick');
   $('pickList').innerHTML = '<p class="note">Je cherche les bornes rapides sur ton trajet…</p>';
   load('pick');
@@ -751,18 +765,20 @@ function autocomplete(input, list, onPick) {
   });
 }
 autocomplete($('destInput'), $('destAc'), (s) => setDest({ label: s.label, placeId: s.placeId, address: s.text }));
-autocomplete($('chaletInput'), $('chaletAc'), (s) => {
-  S.chalet = { placeId: s.placeId, text: s.text }; save(); $('chaletSetup').hidden = true; favs();
-  setDest({ label: 'Chalet', placeId: s.placeId, address: s.text });
+autocomplete($('placeInput'), $('placeAc'), (s) => {
+  if (!setupKey) return;
+  S[setupKey] = { placeId: s.placeId, text: s.text }; save(); $('placeSetup').hidden = true;
+  setDest(savedDest(setupKey));
 });
 
 $('destGo').addEventListener('click', () => { const v = $('destInput').value.trim(); if (v) setDest({ label: v, address: v }); });
 $('destInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('destGo').click(); });
-$('chaletGo').addEventListener('click', () => {
-  const v = $('chaletInput').value.trim(); if (!v) return;
-  S.chalet = v; save(); $('chaletSetup').hidden = true; favs();
-  setDest({ label: 'Chalet', address: v });
+$('placeGo').addEventListener('click', () => {
+  const v = $('placeInput').value.trim(); if (!v || !setupKey) return;
+  S[setupKey] = v; save(); $('placeSetup').hidden = true;
+  setDest(savedDest(setupKey));
 });
+$('placeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('placeGo').click(); });
 $('originGo').addEventListener('click', () => {
   const v = $('originInput').value.trim(); if (!v) return;
   manualOrigin = v; $('manualOrigin').hidden = true;
