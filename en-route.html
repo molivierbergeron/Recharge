@@ -125,10 +125,17 @@
   .ac-list button:active{background:var(--tint)}
   .ac-list small{display:block;font-size:12px;color:var(--muted)}
 
-  /* ---------- onglets Recharge / En route ---------- */
-  .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding-top:12px}
-  .tabs a{display:block;text-align:center;padding:12px 0 10px;font-size:12px;font-weight:600;letter-spacing:.14em;
+  /* ---------- onglets Recharge / En route ----------
+     Safari sur iPhone peut dessiner la page sous la barre d'état (heure, batterie) et y
+     fondre le contenu : des onglets collés en haut tombaient dans ce fondu, difficiles à
+     toucher. On garde au moins 56 px entre le haut de l'écran et les onglets, qu'iOS
+     annonce ou non la hauteur de la barre d'état (env(safe-area-inset-top)). Même
+     géométrie sur les deux pages, pour que la barre ne saute pas d'un onglet à l'autre. */
+  .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);
+    padding-top:max(12px, calc(56px - env(safe-area-inset-top)));margin:0 4px}
+  .tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 0 2px;font-size:12px;font-weight:600;letter-spacing:.14em;
     text-transform:uppercase;color:var(--faint);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs a:active{color:var(--ink)}
   .tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
   [hidden]{display:none!important}
   .foot{margin-top:32px;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);line-height:1.6}
