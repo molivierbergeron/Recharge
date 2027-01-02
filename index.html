@@ -146,6 +146,8 @@
   .tbl-r[aria-pressed=true] .tbl-a{color:var(--ink)}
   .tbl-r[aria-pressed=true] span{font-weight:600}
   .tbl-note{margin:8px 12px 0;font-size:12px;color:var(--muted);line-height:1.45}
+  .tbl-split{font-size:13px;color:var(--ink)}
+  .tbl-split b{font-weight:600}
 
   .note{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--page);font-size:13px;line-height:1.5}
   .note b{display:block;font-weight:600;margin-bottom:4px}
@@ -246,7 +248,7 @@
         <button type="button" class="sw" id="swPre" role="switch" aria-checked="false" aria-label="Batterie préchauffée"></button>
       </div>
       <div class="row" id="rowSplit">
-        <span>Borne partagée <em class="k" id="splitTxt"></em></span>
+        <span>Partagée avec une autre auto <em class="k" id="splitTxt"></em></span>
         <button type="button" class="sw" id="swSplit" role="switch" aria-checked="false" aria-label="Borne partagée"></button>
       </div>
       <div class="row">
@@ -809,7 +811,7 @@ function renderPrep(){
   $('swPre').setAttribute('aria-checked', String(dc && ui.preheat));
   $('rowSplit').hidden = !p.splittable;
   $('swSplit').setAttribute('aria-checked', String(!!p.splittable && ui.split));
-  $('splitTxt').textContent = p.splittable ? '· ' + fmtNum(p.kw * p.splitRatio, 0) + ' kW' : '';
+  $('splitTxt').textContent = p.splittable ? '· ' + fmtNum(p.kw * p.splitRatio, 0) + ' kW chacune' : '';
   $('whenLbl').textContent = dc ? 'Arrivée à la borne' : 'Branchée';
   $('btnWhen').textContent = ui.startAt == null ? 'maintenant' : whenTxt(ui.startAt);
   $('btnNow').hidden = ui.startAt == null || !$('inWhen').hidden;
@@ -839,6 +841,20 @@ function renderTable(rs, pick){
     const sans = simulateNoPreheat(ui.from, pick.to, p, tempIdx(), ui.split);
     if (!sans.dead && Math.ceil(sans.minutes) > Math.ceil(pick.sim.minutes))
       html += '<p class="tbl-note">Sans préchauffage : ' + durHtml(sans.minutes).replace(/<u>|<\/u>/g, ' ').replace(/\s+/g,' ').trim() + ' pour ' + esc(pick.label) + '.</p>';
+  }
+  // Une borne publique peut se partager quand une autre auto se branche à côté : la
+  // puissance est divisée. On montre l'autre cas pour pouvoir le prévoir sans basculer.
+  if (p.splittable && pick && !pick.sim.dead){
+    const autre = simulate(ui.from, pick.to, p, tempIdx(), !ui.split);
+    if (!autre.dead){
+      const txt = durHtml(autre.minutes).replace(/<u>|<\/u>/g, ' ').replace(/\s+/g,' ').trim();
+      const quand = readyTxt(startTime() + autre.minutes * 60000, autre.minutes);
+      if (Math.ceil(autre.minutes) === Math.ceil(pick.sim.minutes))
+        html += '<p class="tbl-note tbl-split">Partagée ou non, même durée : l’auto n’accepterait pas plus de puissance ici.</p>';
+      else
+        html += '<p class="tbl-note tbl-split">' + (ui.split ? 'Seule à la borne' : 'Si une autre auto se branche à côté') +
+          ' : <b>' + txt + '</b> pour ' + esc(pick.label) + ', prête à ' + esc(quand) + '.</p>';
+    }
   }
   const limit = cfg.ceWarnSoc;
   if (p.ceFast && rs.some(r => r.to > limit)){
@@ -921,7 +937,7 @@ function renderRecap(rs, pick){
     segs = [[0, ui.from, 'var(--ink)'], [ui.from, pick.to, accent]];
     legRight = dc ? pick.label + ' → ' + pick.to + ' %' : 'jusqu’à ' + pick.to + ' %';
     sub = presetSub(p) + ' · ' + (dc ? 'arrivée ' : 'branchement ') + (ui.startAt == null ? 'maintenant' : whenTxt(s0)) +
-      (dc && ui.preheat ? ' · batterie préchauffée' : '');
+      (dc && ui.preheat ? ' · batterie préchauffée' : '') + (p.splittable && ui.split ? ' · borne partagée' : '');
   }
   el.innerHTML =
     '<div class="recap-top"><span class="cap">' + esc(kicker) + '</span>' + erase + '</div>' +
