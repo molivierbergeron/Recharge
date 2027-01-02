@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<title>Recharge — Polestar 2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="description" content="Estimateur de temps de recharge — Polestar 2 Long Range Dual Motor 2021">
+<meta name="theme-color" content="#EFEFEA">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Recharge">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<style>
+  :root{
+    --bg:#FAFAF8;
+    --ink:#1A1A1A;
+    --muted:#6E6E68;
+    --faint:#9A9A93;
+    --line:#E4E4DE;
+    --line-strong:#CFCFC7;
+    --accent:#FF7A00;
+    --accent-pale:#FFD9B3;
+    --pick:#FFF1E3;
+    --page:#EFEFEA;
+    --card:#FFFFFF;
+    --s:8px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  html{background:var(--bg)}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:Inter,-apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",Roboto,sans-serif;
+    font-weight:300;
+    font-size:16px;
+    line-height:1.5;
+    font-variant-numeric:tabular-nums;
+    font-feature-settings:"tnum" 1;
+    -webkit-font-smoothing:antialiased;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  /* La marge basse dégage la hauteur du rappel ancré, qui recouvre le bas de la page. */
+  .wrap{max-width:520px;margin:0 auto;padding:0 24px 116px}
+
+  /* ---------- onglets Recharge / En route ----------
+     Safari sur iPhone peut dessiner la page sous la barre d'état (heure, batterie) et y
+     fondre le contenu : des onglets collés en haut tombaient dans ce fondu, difficiles à
+     toucher. On garde au moins 56 px entre le haut de l'écran et les onglets, qu'iOS
+     annonce ou non la hauteur de la barre d'état (env(safe-area-inset-top)). Même
+     géométrie sur les deux pages, pour que la barre ne saute pas d'un onglet à l'autre. */
+  .tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);
+    padding-top:max(12px, calc(56px - env(safe-area-inset-top)))}
+  .tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 0 2px;font-size:12px;font-weight:600;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--faint);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+  .tabs a:active{color:var(--ink)}
+  .tabs a[aria-current=page]{color:var(--ink);border-bottom-color:var(--ink)}
+  /* ---------- page : sections blanches sur fond gris ---------- */
+  html,body{background:var(--page)}
+  .wrap{padding:0 0 40px}
+  .tabs{margin-left:24px;margin-right:24px}
+  .car{display:flex;justify-content:space-between;align-items:center;padding:10px 24px 0}
+  .car span{font-size:12px;letter-spacing:.06em;color:var(--muted)}
+  .gear{appearance:none;border:0;background:none;padding:10px;margin:-10px -10px -10px 0;color:var(--muted);cursor:pointer;line-height:0}
+  .gear:active{color:var(--ink)}
+  .gear svg{width:20px;height:20px;display:block}
+  .gear svg[hidden]{display:none}
+
+  .sec{background:var(--card);margin-top:10px;padding:14px 24px}
+  .sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 10px}
+  .sec-h h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em}
+  .sec-h span{font-size:13px;color:var(--muted);text-align:right}
+  .cap{display:block;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .link{appearance:none;border:0;background:none;padding:8px 0;font:inherit;font-size:13px;color:var(--muted);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+
+  /* ---------- résumé (le plan gardé) ---------- */
+  .recap{margin:12px 16px 0;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 18px 16px;box-shadow:0 1px 3px rgba(26,26,26,.06)}
+  .recap-top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;min-height:30px}
+  .recap-top .link{padding:4px 0}
+  .recap-main{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:6px}
+  .recap-big{font-size:48px;font-weight:600;letter-spacing:-.04em;line-height:1;white-space:nowrap}
+  .recap-big u,.tbl-d u{text-decoration:none;font-weight:300;color:var(--muted);letter-spacing:0}
+  .recap-big u{font-size:18px;margin:0 4px 0 3px}
+  .recap-ready{text-align:right}
+  .recap-ready b{display:block;font-size:26px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+  .bar{position:relative;height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:14px}
+  .bar i{position:absolute;top:0;bottom:0}
+  .bar-leg{display:flex;justify-content:space-between;margin-top:6px;font-size:12px;color:var(--muted)}
+  .recap-sub{margin:10px 0 0;font-size:13px;color:var(--muted)}
+  .recap-none{margin:8px 0 0;font-size:22px;font-weight:300;color:var(--muted)}
+
+  /* ---------- bornes ---------- */
+  .bornes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  .bornes button{appearance:none;border:0;border-radius:8px;height:40px;padding:0;font:inherit;font-size:13px;font-weight:400;background:var(--page);color:var(--muted);cursor:pointer}
+  .bornes button[aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+  .cond{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;font-size:14px}
+  .cond b{font-weight:600}
+  .cond em{font-style:normal;color:var(--muted)}
+  .temps{display:grid;grid-template-columns:1fr;margin-top:8px;border-top:1px solid var(--line)}
+  .temps button{appearance:none;border:0;border-bottom:1px solid var(--line);background:none;font:inherit;font-size:14px;text-align:left;padding:11px 0;display:flex;justify-content:space-between;cursor:pointer;color:var(--ink)}
+  .temps button i{font-style:normal;color:var(--muted)}
+  .temps button[aria-pressed=true]{font-weight:600}
+  .temps[hidden]{display:none}
+
+  /* ---------- lignes de réglage ---------- */
+  .row{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;font-size:15px}
+  .row{border-top:1px solid var(--line)}
+  .row em{font-style:normal}
+  /* Pas de filet au-dessus de la première ligne visible d'une section */
+  .sec-h + .row, .sec-h + .row[hidden] + .row, .sec-h + .row[hidden] + .row[hidden] + .row{border-top:0}
+  .row .k{color:var(--muted)}
+  .row[hidden]{display:none}
+  .sw{appearance:none;flex:none;width:44px;height:26px;border:0;border-radius:13px;background:var(--line-strong);position:relative;padding:0;cursor:pointer;transition:background .12s}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:var(--bg);transition:transform .12s}
+  .sw[aria-checked=true]{background:var(--ink)}
+  .sw[aria-checked=true]::after{transform:translateX(18px)}
+  .when{display:flex;align-items:center;gap:8px}
+  .when-btn{appearance:none;border:0;border-radius:8px;background:var(--page);padding:8px 12px;font:inherit;font-size:15px;font-weight:600;color:var(--ink);cursor:pointer}
+  .when-in{appearance:none;border:0;border-bottom:1px solid var(--accent);background:transparent;font:inherit;font-size:15px;color:var(--ink);padding:4px 0;max-width:200px}
+  .when-in:focus{outline:none}
+  .when-in[hidden],.when-btn[hidden],.when-now[hidden]{display:none}
+  .when-now{padding:4px 0}
+  .soc b{font-size:17px;font-weight:600}
+  .slider{position:relative;height:28px;margin-top:2px}
+  .slider .tr{position:absolute;left:0;right:0;top:12px;height:4px;border-radius:2px;background:var(--line-strong)}
+  .slider .fl{position:absolute;left:0;top:12px;height:4px;border-radius:2px;background:var(--ink)}
+  .slider .th{position:absolute;top:2px;width:24px;height:24px;margin-left:-12px;border-radius:50%;background:var(--card);border:2px solid var(--ink);box-sizing:border-box;pointer-events:none}
+  .slider input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+
+  /* ---------- tableau ---------- */
+  .tbl-h,.tbl-r{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:baseline}
+  .tbl-h{padding:0 12px 8px;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  .tbl-h span:last-child,.tbl-r span:last-child{text-align:right}
+  .tbl-r{appearance:none;border:0;border-top:1px solid var(--line);background:none;width:100%;padding:9px 12px;font:inherit;text-align:left;color:var(--ink);cursor:pointer;border-radius:0}
+  .tbl-r:first-of-type{border-top:0}
+  .tbl-r[aria-pressed=true],.tbl-r[aria-pressed=true] + .tbl-r{border-top-color:transparent}
+  .tbl-r[aria-pressed=true]{background:var(--pick);border-radius:8px}
+  .tbl-a{font-size:15px;color:var(--muted)}
+  .tbl-d{font-size:22px;letter-spacing:-.02em;white-space:nowrap}
+  .tbl-d u{font-size:14px;margin:0 3px 0 2px}
+  .tbl-t{font-size:15px;white-space:nowrap}
+  .tbl-r[aria-pressed=true] .tbl-a{color:var(--ink)}
+  .tbl-r[aria-pressed=true] span{font-weight:600}
+  .tbl-note{margin:8px 12px 0;font-size:12px;color:var(--muted);line-height:1.45}
+
+  .note{margin-top:14px;padding:12px 14px;border-radius:10px;background:var(--page);font-size:13px;line-height:1.5}
+  .note b{display:block;font-weight:600;margin-bottom:4px}
+  .note p{margin:0 0 4px}
+  .note p:last-child{margin-bottom:0}
+
+  details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+  summary{list-style:none;cursor:pointer;font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+  summary::-webkit-details-marker{display:none}
+  summary::after{content:" +";font-weight:300}
+  details[open] summary::after{content:" −"}
+  .kv{display:flex;justify-content:space-between;gap:16px;padding:9px 0;font-size:14px;border-bottom:1px solid var(--line);margin:0}
+  .kv:first-of-type{margin-top:12px}
+  .kv dt{color:var(--muted);font-weight:300;margin:0}
+  .kv dd{margin:0;font-weight:400}
+  .bands{margin-top:18px}
+  .bands h4{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+  .band{display:flex;align-items:center;gap:12px;padding:7px 0;font-size:13px;border-bottom:1px solid var(--line)}
+  .band-r{width:74px;flex:0 0 auto;color:var(--muted)}
+  .band-bar{flex:1 1 auto;height:2px;background:var(--line)}
+  .band-bar i{display:block;height:2px;background:var(--ink)}
+  .band-t{width:62px;flex:0 0 auto;text-align:right}
+
+  #viewCfg{background:var(--card);margin-top:10px;padding:20px 24px}
+
+  /* ---------- config ---------- */
+  .view[hidden]{display:none}
+  .cfg h2{font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;margin:0 0 4px}
+  .cfg-block{padding:24px 0;border-top:1px solid var(--line)}
+  .cfg-block > p{margin:0 0 16px;font-size:12px;color:var(--faint);line-height:1.5}
+  .fld{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 0}
+  .fld label{font-size:14px;font-weight:300;color:var(--muted)}
+  .cfg input[type=number],.cfg input[type=text]{
+    appearance:none;width:96px;flex:0 0 auto;border:0;border-bottom:1px solid var(--line-strong);
+    background:transparent;color:var(--ink);font:inherit;font-size:16px;font-weight:400;
+    text-align:right;padding:6px 0;border-radius:0;font-variant-numeric:tabular-nums;
+  }
+  .cfg input:focus{outline:none;border-bottom-color:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--faint);text-align:right;padding:0 0 8px;font-weight:600}
+  th:first-child{text-align:left}
+  td{padding:6px 0;border-top:1px solid var(--line);text-align:right;font-weight:300}
+  td:first-child{text-align:left;color:var(--muted);padding-right:8px}
+  td input{width:64px !important}
+  .cfg-actions{display:flex;flex-wrap:wrap;gap:8px;padding:24px 0 0;border-top:1px solid var(--line)}
+  .btn{
+    appearance:none;border:1px solid var(--line-strong);background:transparent;color:var(--ink);
+    font:inherit;font-size:14px;padding:12px 18px;cursor:pointer;
+  }
+  .btn:active{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .btn-accent{border-color:var(--accent);color:var(--accent)}
+  .btn-accent:active{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+  .foot{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-size:11px;color:var(--faint);line-height:1.6}
+  .saved{font-size:12px;color:var(--accent);min-height:18px;padding-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="tabs" aria-label="Pages">
+    <a href="./" aria-current="page">Recharge</a>
+    <a href="en-route.html">En route</a>
+  </nav>
+
+  <div class="car">
+    <span>Polestar 2 · LR DM</span>
+    <button class="gear" id="btnCfg" aria-label="Configuration">
+      <svg class="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true" hidden>
+        <path d="M6 6l12 12M18 6L6 18"/>
+      </svg>
+      <svg class="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="3.2"/>
+        <path d="M19.4 15a1.6 1.6 0 0 0 .32 1.77l.06.06a1.9 1.9 0 1 1-2.7 2.7l-.06-.06a1.6 1.6 0 0 0-1.77-.32 1.6 1.6 0 0 0-1 1.47v.17a1.9 1.9 0 1 1-3.8 0v-.09a1.6 1.6 0 0 0-1.05-1.46 1.6 1.6 0 0 0-1.77.32l-.06.06a1.9 1.9 0 1 1-2.7-2.7l.06-.06a1.6 1.6 0 0 0 .32-1.77 1.6 1.6 0 0 0-1.47-1H3.6a1.9 1.9 0 1 1 0-3.8h.09A1.6 1.6 0 0 0 5.15 9a1.6 1.6 0 0 0-.32-1.77l-.06-.06a1.9 1.9 0 1 1 2.7-2.7l.06.06a1.6 1.6 0 0 0 1.77.32H9.4a1.6 1.6 0 0 0 1-1.47V3.2a1.9 1.9 0 1 1 3.8 0v.09a1.6 1.6 0 0 0 1 1.47 1.6 1.6 0 0 0 1.77-.32l.06-.06a1.9 1.9 0 1 1 2.7 2.7l-.06.06a1.6 1.6 0 0 0-.32 1.77v.02a1.6 1.6 0 0 0 1.47 1h.17a1.9 1.9 0 1 1 0 3.8h-.09a1.6 1.6 0 0 0-1.46 1z"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- ============ MAIN VIEW ============ -->
+  <main class="view" id="viewMain">
+
+    <!-- Le résumé : la ligne choisie, gardée d'une ouverture à l'autre -->
+    <div class="recap" id="recap" aria-live="polite"></div>
+
+    <section class="sec">
+      <div class="sec-h"><h2>Borne</h2><span id="presetSub"></span></div>
+      <div class="bornes" id="bornes"></div>
+      <div class="cond">
+        <span id="tempTxt"></span>
+        <button type="button" class="link" id="btnTemp" aria-expanded="false">Changer</button>
+      </div>
+      <div class="temps" id="temps" hidden></div>
+    </section>
+
+    <section class="sec">
+      <div class="sec-h"><h2 id="prepTitle">Avant d’arriver</h2></div>
+      <div class="row" id="rowPre">
+        <span>Batterie préchauffée</span>
+        <button type="button" class="sw" id="swPre" role="switch" aria-checked="false" aria-label="Batterie préchauffée"></button>
+      </div>
+      <div class="row" id="rowSplit">
+        <span>Borne partagée <em class="k" id="splitTxt"></em></span>
+        <button type="button" class="sw" id="swSplit" role="switch" aria-checked="false" aria-label="Borne partagée"></button>
+      </div>
+      <div class="row">
+        <span class="k" id="whenLbl">Arrivée à la borne</span>
+        <span class="when">
+          <button type="button" class="link when-now" id="btnNow" hidden>Maintenant</button>
+          <button type="button" class="when-btn" id="btnWhen"></button>
+          <input type="datetime-local" class="when-in" id="inWhen" aria-label="Heure d’arrivée à la borne" hidden>
+        </span>
+      </div>
+      <div class="row soc">
+        <span class="k" id="socLbl">Batterie</span>
+        <b id="socVal"></b>
+      </div>
+      <div class="slider">
+        <span class="tr"></span><span class="fl" id="socFill"></span><span class="th" id="socThumb"></span>
+        <input type="range" id="socRange" min="0" max="99" step="1" aria-label="Niveau de la batterie">
+      </div>
+    </section>
+
+    <section class="sec">
+      <div class="sec-h"><h2 id="tblTitle">Combien j’ajoute</h2></div>
+      <div id="tbl"></div>
+      <div id="tblExtra"></div>
+    </section>
+
+  </main>
+
+  <!-- ============ CONFIG VIEW ============ -->
+  <main class="view cfg" id="viewCfg" hidden>
+
+    <div class="cfg-block" style="border-top:0;padding-top:0">
+      <h2>Véhicule</h2>
+      <p>Énergie utilisable de la batterie et pertes entre la borne et les cellules. Ces pertes allongent la recharge&nbsp;: l’énergie dissipée dans le câble, le BMS et la pompe de refroidissement du pack ne fait pas monter l’état de charge. Elles expliquent aussi l’écart entre les kWh facturés et les kWh réellement stockés.</p>
+      <div class="fld"><label for="cUsable">Capacité utilisable (kWh)</label><input type="number" id="cUsable" inputmode="decimal" step="0.5" min="10" max="200"></div>
+      <div class="fld"><label for="cOnboard">Chargeur AC embarqué (kW)</label><input type="number" id="cOnboard" inputmode="decimal" step="0.1" min="1" max="30"></div>
+      <div class="fld"><label for="cAcLoss">Pertes AC (%)</label><input type="number" id="cAcLoss" inputmode="decimal" step="0.5" min="0" max="40"></div>
+      <div class="fld"><label for="cDcLoss">Pertes DC (%)</label><input type="number" id="cDcLoss" inputmode="decimal" step="0.5" min="0" max="40"></div>
+    </div>
+
+    <div class="cfg-block">
+      <h2>Bornes</h2>
+      <p>Puissance nominale et facteur réel. Le facteur réel traduit ce que la borne livre vraiment&nbsp;: tension réseau, câble, plafonnement sous le nominal.</p>
+      <table>
+        <thead><tr><th>Borne</th><th>Nominal kW</th><th>Facteur</th></tr></thead>
+        <tbody id="tbPresets"></tbody>
+      </table>
+    </div>
+
+    <div class="cfg-block">
+      <h2>Courbe DC</h2>
+      <p>Puissance acceptée par l’auto selon l’état de charge, sur borne non limitante et batterie tempérée.</p>
+      <table>
+        <thead><tr><th>Plage SOC</th><th>kW</th></tr></thead>
+        <tbody id="tbCurve"></tbody>
+      </table>
+    </div>
+
+    <div class="cfg-block">
+      <h2>Température</h2>
+      <p>Sur DC&nbsp;: un facteur multiplie la courbe, un plafond la coupe (vide = aucun plafond). Sur AC, seul le facteur s’applique.</p>
+      <table>
+        <thead><tr><th>Condition</th><th>Fact. DC</th><th>Plafond</th><th>Fact. AC</th></tr></thead>
+        <tbody id="tbTemps"></tbody>
+      </table>
+    </div>
+
+    <div class="cfg-block">
+      <h2>Circuit électrique</h2>
+      <p>Seuil au-delà duquel un avertissement s’affiche sur les bornes rapides du Circuit électrique.</p>
+      <div class="fld"><label for="cLimit">Seuil d’avertissement (%)</label><input type="number" id="cLimit" inputmode="numeric" step="1" min="50" max="100"></div>
+    </div>
+
+    <div class="cfg-actions">
+      <button type="button" class="btn btn-accent" id="btnBack">Terminé</button>
+      <button type="button" class="btn" id="btnExport">Exporter</button>
+      <button type="button" class="btn" id="btnImport">Importer</button>
+      <button type="button" class="btn" id="btnReset">Réinitialiser</button>
+      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+    </div>
+    <p class="saved" id="cfgMsg"></p>
+
+    <p class="foot">
+      Les réglages sont conservés sur cet appareil uniquement.<br>
+      Modèle basé sur une Polestar 2 2021 Long Range Dual Motor&nbsp;— les estimations restent des estimations.
+    </p>
+  </main>
+
+</div>
+
+<script>
+"use strict";
+
+/* =========================================================
+   Défauts
+   ========================================================= */
+const DEFAULTS = {
+  // Pertes DC déduites de la session du 29 juillet : la borne a compté 28,686 kWh pour
+  // faire passer l'auto de 63 % à 87 %, soit 0,809 kWh par point d'état de charge. Avec
+  // les 75 kWh utiles de la LR DM, il s'en perd 7,2 % entre la borne et les cellules.
+  battery: { usableKwh: 75, onboardAcKw: 11, acLoss: 0.10, dcLoss: 0.07 },
+
+  // Courbe de charge DC : puissance acceptée par l'auto, borne >=150 kW, batterie tempérée
+  curve: [
+    { from: 0,  to: 30,  kw: 150 },
+    { from: 30, to: 50,  kw: 120 },
+    { from: 50, to: 65,  kw: 95  },
+    { from: 65, to: 75,  kw: 70  },
+    // 75-85 % : non mesuré. La borne 50 kW plafonnait avant que l'auto ne bride, donc
+    // la mesure ne donne qu'une borne inférieure (≥ 52 kW). Valeur tirée de la courbe
+    // publiée pour la LR DM.
+    { from: 75, to: 85,  kw: 55  },
+    // 85-90 % : mesuré à 86 %, 72 A × 445 V = 32,0 kW au port de charge. Avec le
+    // facteur 0,95 du cran « Frais », 34 kW redonne 32,3 kW.
+    { from: 85, to: 90,  kw: 34  },
+    { from: 90, to: 100, kw: 12  }
+  ],
+
+  presets: [
+    { id:'home',    name:'Maison',   sub:'Niveau 2 · 48 A', type:'ac', kw:11,  real:0.95 },
+    { id:'cabin',   name:'Chalet',   sub:'120 V',           type:'ac', kw:1.2, real:0.85, lowVoltage:true },
+    // Hors de chez soi, ce qui distingue une borne c'est sa puissance, pas son nom :
+    // `leadPower` met les kW en tête et renvoie l'exploitant en seconde ligne.
+    { id:'ce-l2',   name:'CE — L2',  sub:'Niveau 2 public', type:'ac', kw:7.2, real:0.95, leadPower:true },
+    // BRCC 50 : deux relevés sur la même session, à 58 % puis à 73 % de charge —
+    // 120 A × 411 V = 49,32 kW, puis 114 A × 433 V = 49,36 kW. La borne tient une
+    // puissance constante pendant que la tension du pack monte, à 0,987 du nominal.
+    // 0,98 garde un cheveu de marge pour les bornes qui plafonnent plus bas.
+    { id:'brcc50',  name:'CE — BRCC', sub:'50 kW',          type:'dc', kw:50,  real:0.98, ceFast:true, leadPower:true },
+    // 100 et 180 kW : non mesurés. Relevés au même titre que le 50, mais avec plus
+    // de marge — le sous-régime est plus fréquent sur les bornes de forte puissance.
+    { id:'brcc100', name:'CE — BRCC', sub:'100 kW',         type:'dc', kw:100, real:0.90, ceFast:true, leadPower:true, splittable:true, splitRatio:0.5 },
+    { id:'brcc180', name:'CE — BRCC', sub:'180 kW',         type:'dc', kw:180, real:0.90, ceFast:true, leadPower:true, splittable:true, splitRatio:0.5 }
+  ],
+
+  temps: [
+    { id:'summer',  label:'Été',        range:'> 15 °C',      dcFactor:1.00, dcCap:null, acFactor:1.00 },
+    // À 14 °C, l'auto tirait toute la puissance de la borne : aucun bridage visible.
+    // La mesure ne prouve pas l'absence totale de bridage — la borne était le facteur
+    // limitant — mais elle exclut le −10 % qui était appliqué ici.
+    { id:'cool',    label:'Frais',      range:'5 à 15 °C',    dcFactor:0.95, dcCap:null, acFactor:1.00 },
+    // Le plafond de 70 kW ne mord pas sur une borne 50 kW : sans facteur, « Froid »
+    // ressortait plus rapide que « Frais ». Le facteur rétablit l'ordre entre les crans.
+    { id:'cold',    label:'Froid',      range:'−10 à 5 °C',   dcFactor:0.85, dcCap:70,   acFactor:0.90 },
+    { id:'vcold',   label:'Très froid', range:'−20 à −10 °C', dcFactor:1.00, dcCap:40,   acFactor:0.75 },
+    { id:'extreme', label:'Extrême',    range:'< −20 °C',     dcFactor:1.00, dcCap:25,   acFactor:0.60, kills120:true }
+  ],
+
+  ceWarnSoc: 90,
+  preheatShift: 2   // nombre de crans de température regagnés par le préchauffage (DC seulement)
+};
+
+const MIN_KW = 0.2;          // sous ce seuil, la charge nette est considérée nulle
+// La clé passe à v2 avec la révision du modèle de charge : `saveConfig` sérialise la
+// configuration entière, donc une config sauvegardée fige aussi les valeurs jamais
+// touchées et masquerait les nouveaux défauts. Changer de clé les laisse repasser.
+const STORE_CFG = 'recharge.config.v2';
+const STORE_UI  = 'recharge.ui.v1';
+
+/* =========================================================
+   Configuration : chargement / sauvegarde
+   ========================================================= */
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+function loadConfig(){
+  const cfg = clone(DEFAULTS);
+  let raw;
+  try { raw = JSON.parse(localStorage.getItem(STORE_CFG) || 'null'); } catch(e){ raw = null; }
+  if (raw) mergeConfig(cfg, raw);
+  return cfg;
+}
+
+// Fusion prudente : on ne reprend que les valeurs numériques connues, jamais la structure
+function mergeConfig(cfg, raw){
+  if (raw.battery){
+    ['usableKwh','onboardAcKw','acLoss','dcLoss'].forEach(k=>{
+      if (isNum(raw.battery[k])) cfg.battery[k] = raw.battery[k];
+    });
+  }
+  if (Array.isArray(raw.curve)){
+    cfg.curve.forEach((seg,i)=>{ if (raw.curve[i] && isNum(raw.curve[i].kw)) seg.kw = raw.curve[i].kw; });
+  }
+  if (Array.isArray(raw.presets)){
+    cfg.presets.forEach(p=>{
+      const r = raw.presets.find(x => x && x.id === p.id);
+      if (!r) return;
+      if (isNum(r.kw)) p.kw = r.kw;
+      if (isNum(r.real)) p.real = r.real;
+      if (isNum(r.splitRatio)) p.splitRatio = r.splitRatio;
+    });
+  }
+  if (Array.isArray(raw.temps)){
+    cfg.temps.forEach(t=>{
+      const r = raw.temps.find(x => x && x.id === t.id);
+      if (!r) return;
+      if (isNum(r.dcFactor)) t.dcFactor = r.dcFactor;
+      if (isNum(r.acFactor)) t.acFactor = r.acFactor;
+      if (isNum(r.dcCap)) t.dcCap = r.dcCap;
+      else if (r.dcCap === null) t.dcCap = null;
+    });
+  }
+  if (isNum(raw.ceWarnSoc)) cfg.ceWarnSoc = raw.ceWarnSoc;
+  if (isNum(raw.preheatShift)) cfg.preheatShift = raw.preheatShift;
+}
+
+function isNum(v){ return typeof v === 'number' && isFinite(v); }
+
+function saveConfig(){
+  try { localStorage.setItem(STORE_CFG, JSON.stringify(cfg)); } catch(e){}
+}
+
+/* =========================================================
+   Modèle de charge
+   ========================================================= */
+
+// Puissance acceptée par l'auto en DC à un état de charge donné
+function curveKw(curve, soc){
+  for (let i = 0; i < curve.length; i++){
+    if (soc >= curve[i].from && soc < curve[i].to) return curve[i].kw;
+  }
+  return curve[curve.length - 1].kw;
+}
+
+// Puissance livrée par la borne, après partage et facteur réel
+function stationKw(preset, split){
+  const ratio = (split && preset.splittable) ? preset.splitRatio : 1;
+  return preset.kw * ratio * preset.real;
+}
+
+// Le préchauffage ne remonte que les plafonds thermiques côté DC
+function dcTemp(tempIdx){
+  const i = ui.preheat ? Math.max(0, tempIdx - cfg.preheatShift) : tempIdx;
+  return cfg.temps[i];
+}
+
+// Puissance effective entrant dans la batterie à un état de charge donné
+function powerAt(soc, preset, tempIdx, split){
+  const pStation = stationKw(preset, split);
+  if (preset.type === 'ac'){
+    const t = cfg.temps[tempIdx];
+    return Math.min(cfg.battery.onboardAcKw, pStation) * t.acFactor;
+  }
+  const t = dcTemp(tempIdx);
+  const pCar = curveKw(cfg.curve, soc) * t.dcFactor;
+  const cap  = isNum(t.dcCap) ? t.dcCap : Infinity;
+  return Math.min(pCar, pStation, cap);
+}
+
+// Intégration numérique par pas de 1 %
+function simulate(from, to, preset, tempIdx, split){
+  const stepKwh = cfg.battery.usableKwh / 100;
+  // Part de la puissance affichée qui atteint réellement les cellules. Ce qui se perd
+  // en route — câble, contacteurs, BMS, pompe de refroidissement du pack — ne fait pas
+  // monter l'état de charge, donc les pertes allongent bel et bien la recharge.
+  const loss = preset.type === 'ac' ? cfg.battery.acLoss : cfg.battery.dcLoss;
+  const yieldRatio = loss < 1 ? 1 - loss : 1;
+  const steps = [];
+  let minutes = 0, kwhBattery = 0;
+
+  // Par froid extrême, le maintien en température absorbe tout ce que le 120 V fournit :
+  // aucun chiffre n'est honnête ici.
+  if (preset.lowVoltage && cfg.temps[tempIdx].kills120){
+    return { dead:true, reason:'lowVoltageCold' };
+  }
+
+  for (let soc = Math.round(from); soc < Math.round(to); soc++){
+    const p = powerAt(soc, preset, tempIdx, split);
+    const pBattery = p * yieldRatio;
+    if (!(pBattery > MIN_KW)) return { dead:true, reason:'lowPower', minPower:p };
+    const m = (stepKwh / pBattery) * 60;
+    minutes += m;
+    kwhBattery += stepKwh;
+    steps.push({ soc:soc, kw:p, minutes:m });
+  }
+
+  const kwhStation = kwhBattery / yieldRatio;
+  return {
+    dead: false,
+    minutes: minutes,
+    kwhBattery: kwhBattery,
+    kwhStation: kwhStation,
+    // Moyenne exprimée côté borne, pour se comparer directement à ce qu'affiche l'auto.
+    avgKw: minutes > 0 ? kwhStation / (minutes / 60) : 0,
+    peakKw: steps.reduce((a,s)=>Math.max(a,s.kw), 0),
+    steps: steps
+  };
+}
+
+// Regroupement des pas par tranche de 10 %
+function bands(steps){
+  const out = [];
+  steps.forEach(s=>{
+    const lo = Math.floor(s.soc / 10) * 10;
+    let b = out[out.length - 1];
+    if (!b || b.lo !== lo){ b = { lo:lo, from:s.soc, to:s.soc, minutes:0 }; out.push(b); }
+    b.to = s.soc + 1;
+    b.minutes += s.minutes;
+  });
+  return out;
+}
+
+const round5 = m => Math.max(5, Math.ceil(m / 5) * 5);
+
+/* =========================================================
+   Formatage
+   ========================================================= */
+// Découpe en jours / heures / minutes. Au-delà de 24 h, les minutes ne veulent plus
+// rien dire : « 2 j 7 h » se lit, « 55 h 12 » demande un calcul.
+function partsOf(min){
+  let t = Math.round(min);
+  let j = Math.floor(t / 1440);
+  let h = Math.round((t - j * 1440) / 60);
+  if (j >= 1 && h === 24){ j += 1; h = 0; }   // l'arrondi peut remplir la journée
+  return { j:j, h:j >= 1 ? h : Math.floor(t / 60), m:t % 60, t:t };
+}
+
+// « 45 min », « 1 h 05 », « 5 h », « 2 j 7 h » — l'unité en petit, le chiffre en grand
+function durationHtml(min){
+  const p = partsOf(min);
+  // L'espace entre les deux nombres est placé dans un <u> : à 72 px, une espace pleine
+  // creuserait un trou. Elle prend ainsi la taille réduite des unités.
+  if (p.j >= 1) return p.j + '<u>j</u>' + (p.h ? '<u> </u>' + p.h + '<u>h</u>' : '');
+  if (p.h === 0) return p.t + '<u>min</u>';
+  if (p.m === 0) return p.h + '<u>h</u>';
+  return p.h + '<u>h</u>' + String(p.m).padStart(2, '0');
+}
+
+function fmtShort(min){
+  const p = partsOf(min);
+  if (p.j >= 1) return p.j + ' j' + (p.h ? ' ' + p.h + ' h' : '');
+  if (p.h === 0) return p.t + ' min';
+  return p.m === 0 ? p.h + ' h' : p.h + ' h ' + String(p.m).padStart(2,'0');
+}
+
+function fmtClock(date){
+  return date.getHours() + ' h ' + String(date.getMinutes()).padStart(2,'0');
+}
+
+const JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
+const MOIS  = ['janvier','février','mars','avril','mai','juin','juillet',
+               'août','septembre','octobre','novembre','décembre'];
+
+// Nombre de nuits entre deux instants, en ignorant l'heure. Les dates sont ramenées à
+// minuit avant la soustraction, et l'arrondi absorbe les journées de 23 ou 25 heures
+// des changements d'heure.
+function nuitsEntre(a, b){
+  const ja = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+  const jb = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+  return Math.round((jb - ja) / 86400000);
+}
+
+// Une charge au chalet peut déborder sur plusieurs jours : « 55 h » oblige à compter
+// soi-même. Dès que la fin tombe un autre jour, le jour est nommé.
+function fmtWhen(date, from){
+  const heure = fmtClock(date);
+  const n = nuitsEntre(from || new Date(), date);
+  if (n <= 0) return heure;
+  if (n === 1) return 'demain ' + heure;
+  if (n < 7)   return JOURS[date.getDay()] + ' ' + heure;
+  return JOURS[date.getDay()] + ' ' + date.getDate() + ' ' + MOIS[date.getMonth()] + ', ' + heure;
+}
+
+function fmtNum(v, d){
+  return v.toLocaleString('fr-CA', { minimumFractionDigits:d, maximumFractionDigits:d });
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+/* =========================================================
+   État de l'interface
+   ========================================================= */
+function seasonTempIdx(){
+  const m = new Date().getMonth(); // 0 = janvier
+  if (m === 5 || m === 6 || m === 7 || m === 8) return 0; // juin → septembre
+  if (m === 4 || m === 9) return 1;                       // mai, octobre
+  if (m === 2 || m === 3 || m === 10) return 2;           // mars, avril, novembre
+  return 3;                                               // décembre → février
+}
+// Mêmes crans que la page En route.
+function tempIdxFromC(c){ return c > 15 ? 0 : c >= 5 ? 1 : c >= -10 ? 2 : c >= -20 ? 3 : 4; }
+
+let cfg = loadConfig();
+
+const STORE_PLAN = 'recharge.plan.v1';
+const STORE_OUT  = 'recharge.outside.v1';
+const DAY = 24*3600*1000;
+
+let ui = {
+  from: 20,
+  add: 30,          // borne rapide : « j'ajoute X % »
+  target: 80,       // courant alternatif : « jusqu'à X % »
+  presetId: 'brcc100',
+  tempPick: null,   // null = température du moment ; sinon un cran choisi à la main
+  split: false,
+  preheat: false,
+  // Début de la charge. `null` = maintenant, recalculé en continu. Dès qu'un réglage
+  // change, l'heure est figée dans le plan gardé : rouvrir l'app le lendemain au chalet
+  // redonne la prévision d'origine au lieu de tout repartir de maintenant.
+  startAt: null
+};
+
+// Plan gardé : { ...réglages, tempIdx, outsideC, startAt, expiresAt }
+let plan = null;
+let outsideC = null;      // température lue dehors, en °C
+let tempPickAt = 0;
+
+(function restoreUi(){
+  let s;
+  try { s = JSON.parse(localStorage.getItem(STORE_UI) || 'null'); } catch(e){ s = null; }
+  if (s){
+    if (isNum(s.from)) ui.from = clampInt(s.from, 0, 99);
+    if (isNum(s.add))  ui.add  = clampInt(s.add, 1, 100);
+    if (isNum(s.target)) ui.target = clampInt(s.target, 1, 100);
+    if (cfg.presets.some(p => p.id === s.presetId)) ui.presetId = s.presetId;
+    ui.split = !!s.split;
+    ui.preheat = !!s.preheat;
+    // Un cran choisi à la main vaut 24 h ; ensuite on revient à la température du moment.
+    if (isNum(s.tempPick) && s.tempPick >= 0 && s.tempPick < cfg.temps.length
+        && isNum(s.tempAt) && (Date.now() - s.tempAt) < DAY){
+      ui.tempPick = s.tempPick; tempPickAt = s.tempAt;
+    }
+  }
+  try {
+    const o = JSON.parse(localStorage.getItem(STORE_OUT) || 'null');
+    if (o && isNum(o.c) && isNum(o.at) && Date.now() - o.at < 3*3600*1000) outsideC = o.c;
+  } catch(e){}
+  try {
+    const p = JSON.parse(localStorage.getItem(STORE_PLAN) || 'null');
+    if (p && isNum(p.expiresAt) && p.expiresAt > Date.now() && isNum(p.startAt)
+        && cfg.presets.some(x => x.id === p.presetId)){
+      plan = p;
+      ui.presetId = p.presetId; ui.from = clampInt(p.from, 0, 99);
+      if (isNum(p.add)) ui.add = p.add;
+      if (isNum(p.target)) ui.target = p.target;
+      ui.split = !!p.split; ui.preheat = !!p.preheat; ui.startAt = p.startAt;
+    } else if (p) localStorage.removeItem(STORE_PLAN);
+  } catch(e){}
+})();
+
+function clampInt(v, lo, hi){ return Math.max(lo, Math.min(hi, Math.round(v))); }
+function preset(){ return cfg.presets.find(p => p.id === ui.presetId) || cfg.presets[0]; }
+function startTime(){ return ui.startAt != null ? ui.startAt : Date.now(); }
+
+// Cran utilisé par le calcul : celui du plan gardé, sinon le choix à la main,
+// sinon la température du moment, sinon la saison.
+function autoTempIdx(){ return outsideC != null ? tempIdxFromC(outsideC) : seasonTempIdx(); }
+function tempIdx(){
+  if (plan && isNum(plan.tempIdx)) return plan.tempIdx;
+  if (ui.tempPick != null) return ui.tempPick;
+  return autoTempIdx();
+}
+
+function saveUi(){
+  try {
+    localStorage.setItem(STORE_UI, JSON.stringify({
+      from:ui.from, add:ui.add, target:ui.target, presetId:ui.presetId,
+      tempPick:ui.tempPick, tempAt:tempPickAt,
+      // Lus par la page En route : le cran en vigueur et le préchauffage.
+      tempIdx:tempIdx(), preheat:ui.preheat, split:ui.split
+    }));
+  } catch(e){}
+}
+
+/* ---------- lignes du tableau ---------- */
+function rows(){
+  const p = preset(), out = [];
+  if (p.type === 'dc'){
+    [10,20,30,40,50].forEach(a => { if (ui.from + a <= 100) out.push({ key:a, to:ui.from + a, label:'+' + a + ' %' }); });
+    const last = out.length ? out[out.length - 1].to : ui.from;
+    if (out.length < 5 && last < 100) out.push({ key:100 - ui.from, to:100, label:'+' + (100 - ui.from) + ' %' });
+  } else {
+    let t = [];
+    for (let v = 10; v <= 100; v += 10) if (v >= ui.from + 10) t.push(v);
+    if (!t.length && ui.from < 100) t = [100];
+    t.slice(-6).forEach(v => out.push({ key:v, to:v, label:v + ' %' }));
+  }
+  const s0 = startTime();
+  out.forEach(r => {
+    r.sim = simulate(ui.from, r.to, p, tempIdx(), ui.split);
+    if (!r.sim.dead) r.ready = s0 + r.sim.minutes * 60000;
+  });
+  return out;
+}
+function pickedRow(rs){
+  const want = preset().type === 'dc' ? ui.add : ui.target;
+  return rs.find(r => r.key === want)
+      || rs.reduce((best, r) => (!best || Math.abs(r.key - want) < Math.abs(best.key - want)) ? r : best, null);
+}
+
+/* ---------- formats ---------- */
+const JOURS_C = ['dim.','lun.','mar.','mer.','jeu.','ven.','sam.'];
+
+// Sous une heure, la minute compte (7 ou 15 min d'arrêt change ce qu'on fait) : arrondi
+// à la minute supérieure. Au-delà, heures et jours.
+function durHtml(min){
+  if (min < 60) return Math.ceil(min) + '<u>min</u>';
+  const p = partsOf(min);
+  if (p.j >= 1) return p.j + '<u>j</u>' + (p.h ? p.h + '<u>h</u>' : '');
+  return p.h + '<u>h</u>' + (p.m ? String(p.m).padStart(2,'0') : '');
+}
+// Une charge de plusieurs heures ne se prévoit pas à la minute : l'heure ronde suffit.
+function readyTxt(ms, minutes){
+  let d = new Date(ms);
+  const long = minutes >= 360;
+  if (long){ d = new Date(Math.round(ms / 3600000) * 3600000); }
+  const n = nuitsEntre(new Date(), d);
+  const heure = long ? d.getHours() + ' h' : fmtClock(d);
+  if (n === 0) return heure;
+  if (n > 0 && n < 7) return JOURS_C[d.getDay()] + ' ' + heure;
+  return JOURS_C[d.getDay()] + ' ' + d.getDate() + ' ' + MOIS[d.getMonth()] + ', ' + heure;
+}
+function whenTxt(ms){
+  const d = new Date(ms), n = nuitsEntre(new Date(), d);
+  return n === 0 ? fmtClock(d) : JOURS_C[d.getDay()] + ' ' + fmtClock(d);
+}
+function presetLabel(p){
+  return { home:'Maison', cabin:'Chalet', 'ce-l2':'L2', brcc50:'50', brcc100:'100', brcc180:'180' }[p.id]
+      || fmtNum(p.kw, Number.isInteger(p.kw) ? 0 : 1);
+}
+function presetSub(p){
+  const power = fmtNum(p.kw, Number.isInteger(p.kw) ? 0 : 1) + ' kW';
+  if (p.id === 'home')  return 'Niveau 2 · 48 A · ' + power;
+  if (p.id === 'cabin') return 'Prise 120 V';
+  if (p.id === 'ce-l2') return 'Circuit électrique · niveau 2 · ' + power;
+  if (p.ceFast) return 'Circuit électrique · ' + power;
+  return p.sub;
+}
+
+/* =========================================================
+   Rendu — écran principal
+   ========================================================= */
+const $ = id => document.getElementById(id);
+
+function renderBornes(){
+  $('bornes').innerHTML = cfg.presets.map(p =>
+    '<button type="button" aria-pressed="' + (p.id === ui.presetId) + '" data-preset="' + esc(p.id) + '" aria-label="' + esc(p.name + ' ' + p.sub) + '">' + esc(presetLabel(p)) + '</button>'
+  ).join('');
+  $('presetSub').textContent = presetSub(preset());
+}
+
+function renderTemp(){
+  const i = tempIdx(), t = cfg.temps[i];
+  const c = plan ? plan.outsideC : (ui.tempPick == null ? outsideC : null);
+  const deg = c != null ? '<b>' + String(Math.round(c)).replace('-', '−') + ' °C</b> · ' : '';
+  const name = deg ? t.label.toLowerCase() : '<b>' + esc(t.label) + '</b>';
+  const how = (ui.tempPick != null && !plan) ? ' · choisi' : '';
+  $('tempTxt').innerHTML = deg + name + '<em>, ' + esc(t.range) + how + '</em>';
+  $('temps').innerHTML =
+    cfg.temps.map((x, k) => '<button type="button" aria-pressed="' + (k === i) + '" data-temp="' + k + '"><span>' + esc(x.label) + '</span><i>' + esc(x.range) + '</i></button>').join('') +
+    '<button type="button" data-temp="auto"><span>Température du moment</span><i>' +
+      (outsideC != null ? String(Math.round(outsideC)).replace('-', '−') + ' °C' : 'pas encore lue') + '</i></button>';
+}
+
+function renderPrep(){
+  const p = preset(), dc = p.type === 'dc';
+  $('prepTitle').textContent = dc ? 'Avant d’arriver' : 'Branchement';
+  $('rowPre').hidden = !dc;
+  $('swPre').setAttribute('aria-checked', String(dc && ui.preheat));
+  $('rowSplit').hidden = !p.splittable;
+  $('swSplit').setAttribute('aria-checked', String(!!p.splittable && ui.split));
+  $('splitTxt').textContent = p.splittable ? '· ' + fmtNum(p.kw * p.splitRatio, 0) + ' kW' : '';
+  $('whenLbl').textContent = dc ? 'Arrivée à la borne' : 'Branchée';
+  $('btnWhen').textContent = ui.startAt == null ? 'maintenant' : whenTxt(ui.startAt);
+  $('btnNow').hidden = ui.startAt == null || !$('inWhen').hidden;
+  $('socLbl').textContent = dc ? 'Batterie à l’arrivée' : 'Batterie au branchement';
+  $('socVal').textContent = ui.from + ' %';
+  $('socRange').value = ui.from;
+  $('socFill').style.width = (ui.from / 99 * 100) + '%';
+  $('socThumb').style.left = (ui.from / 99 * 100) + '%';
+  $('tblTitle').textContent = dc ? 'Combien j’ajoute' : 'Jusqu’à';
+}
+
+function renderTable(rs, pick){
+  const dc = preset().type === 'dc';
+  $('tbl').innerHTML =
+    '<div class="tbl-h"><span>' + (dc ? 'Ajout' : 'Jusqu’à') + '</span><span>Durée</span><span>Prête</span></div>' +
+    rs.map(r => '<button type="button" class="tbl-r" data-row="' + r.key + '" aria-pressed="' + (r === pick) + '">' +
+      '<span class="tbl-a">' + esc(r.label) + '</span>' +
+      '<span class="tbl-d">' + (r.sim.dead ? '—' : durHtml(r.sim.minutes)) + '</span>' +
+      '<span class="tbl-t">' + (r.sim.dead ? '—' : esc(readyTxt(r.ready, r.sim.minutes))) + '</span></button>'
+    ).join('');
+
+  const p = preset();
+  let html = '';
+  // Sans préchauffage, le même ajout prend combien ? C'est ce qui décide de lancer
+  // la navigation vers la borne.
+  if (dc && ui.preheat && pick && !pick.sim.dead){
+    const sans = simulateNoPreheat(ui.from, pick.to, p, tempIdx(), ui.split);
+    if (!sans.dead && Math.ceil(sans.minutes) > Math.ceil(pick.sim.minutes))
+      html += '<p class="tbl-note">Sans préchauffage : ' + durHtml(sans.minutes).replace(/<u>|<\/u>/g, ' ').replace(/\s+/g,' ').trim() + ' pour ' + esc(pick.label) + '.</p>';
+  }
+  const limit = cfg.ceWarnSoc;
+  if (p.ceFast && rs.some(r => r.to > limit)){
+    html += '<p class="tbl-note">Au-delà de ' + limit + ' %, le Circuit électrique facture plus cher le temps passé, ' +
+      'et l’auto n’accepte plus qu’environ ' + fmtNum(curveKw(cfg.curve, limit), 0) + ' kW.</p>';
+  }
+  const dead = rs.find(r => r.sim.dead);
+  if (dead){
+    html += dead.sim.reason === 'lowVoltageCold'
+      ? '<div class="note"><b>Charge nette pratiquement nulle</b><p>Par ce froid, le maintien en température de la batterie consomme à peu près tout ce que le 120&nbsp;V fournit. Une prise de niveau 2 ou une borne rapide sont les seules options réalistes.</p></div>'
+      : '<div class="note"><b>Charge nette pratiquement nulle</b><p>Dans ces conditions, la puissance qui entre dans la batterie est trop faible pour une estimation utile.</p></div>';
+  }
+  if (pick && !pick.sim.dead) html += detailHtml(pick.sim, p);
+  const wasOpen = !!$('tblExtra').querySelector('details[open]');
+  $('tblExtra').innerHTML = html;
+  if (wasOpen){ const d = $('tblExtra').querySelector('details'); if (d) d.open = true; }
+}
+
+function simulateNoPreheat(from, to, p, ti, split){
+  const keep = ui.preheat; ui.preheat = false;
+  try { return simulate(from, to, p, ti, split); } finally { ui.preheat = keep; }
+}
+
+function detailHtml(sim, p){
+  const p_st = stationKw(p, ui.split);
+  const capTxt = p.type === 'dc'
+    ? (isNum(dcTemp(tempIdx()).dcCap) ? fmtNum(dcTemp(tempIdx()).dcCap, 0) + ' kW' : 'aucun') : '—';
+  let html = '<details><summary>Détail</summary>' +
+    kv('Énergie dans la batterie', fmtNum(sim.kwhBattery, 1) + ' kWh') +
+    kv('Énergie tirée de la borne', fmtNum(sim.kwhStation, 1) + ' kWh') +
+    kv('Puissance moyenne', fmtNum(sim.avgKw, 1) + ' kW') +
+    kv('Puissance maximale atteinte', fmtNum(sim.peakKw, 1) + ' kW') +
+    kv('Puissance livrée par la borne', fmtNum(p_st, 1) + ' kW' + (ui.split && p.splittable ? ' (partagée)' : '')) +
+    kv('Plafond thermique', capTxt) +
+    kv('Durée brute', fmtShort(sim.minutes)) +
+    '<div class="bands"><h4>Par tranche de 10 %</h4>';
+  const bs = bands(sim.steps);
+  const maxB = bs.reduce((a,b)=>Math.max(a,b.minutes), 0);
+  bs.forEach(b=>{
+    html += '<div class="band"><span class="band-r">' + b.from + ' → ' + b.to + ' %</span>' +
+      '<span class="band-bar"><i style="width:' + (maxB ? (b.minutes/maxB*100) : 0).toFixed(1) + '%"></i></span>' +
+      '<span class="band-t">' + fmtShort(b.minutes) + '</span></div>';
+  });
+  return html + '</div></details>';
+}
+function kv(k, v){ return '<dl class="kv"><dt>' + k + '</dt><dd>' + v + '</dd></dl>'; }
+
+// Niveau atteint à un instant donné, d'après les pas de 1 % de la simulation.
+function socAt(sim, from, ms){
+  let t = (ms - startTime()) / 60000, soc = from;
+  for (const s of sim.steps){ if (t < s.minutes) return soc + t / s.minutes; t -= s.minutes; soc = s.soc + 1; }
+  return soc;
+}
+
+function renderRecap(rs, pick){
+  const p = preset(), dc = p.type === 'dc', el = $('recap');
+  const erase = plan ? '<button type="button" class="link" id="btnErase">Effacer</button>' : '';
+  if (!pick || pick.sim.dead){
+    el.innerHTML = '<div class="recap-top"><span class="cap">' + (dc ? 'Arrêt prévu' : 'Charge prévue') + '</span>' + erase + '</div>' +
+      '<p class="recap-none">Aucune estimation fiable</p>';
+    return;
+  }
+  const now = Date.now(), s0 = startTime();
+  // « En cours » seulement une fois la charge vraiment entamée, pas à la seconde où on règle.
+  const running = !dc && ui.startAt != null && now - s0 > 10*60000 && now < pick.ready;
+  let kicker, bigLbl, big, legRight, segs, sub;
+  const accent = 'var(--accent)', pale = 'var(--accent-pale)';
+  if (running){
+    const soc = Math.min(pick.to, socAt(pick.sim, ui.from, now));
+    kicker = 'Charge en cours · branchée ' + whenTxt(s0);
+    bigLbl = 'Maintenant';
+    big = '≈ ' + Math.floor(soc) + '<u>%</u>';
+    segs = [[0, ui.from, 'var(--ink)'], [ui.from, soc, accent], [soc, pick.to, pale]];
+    legRight = 'cible ' + pick.to + ' %';
+    sub = presetSub(p) + ' · encore ' + fmtShort((pick.ready - now) / 60000);
+  } else {
+    kicker = (dc ? 'Arrêt prévu' : 'Charge prévue') + (plan ? (dc ? ' · gardé aujourd’hui' : ' · gardée') : '');
+    bigLbl = 'Durée';
+    big = durHtml(pick.sim.minutes);
+    segs = [[0, ui.from, 'var(--ink)'], [ui.from, pick.to, accent]];
+    legRight = dc ? pick.label + ' → ' + pick.to + ' %' : 'jusqu’à ' + pick.to + ' %';
+    sub = presetSub(p) + ' · ' + (dc ? 'arrivée ' : 'branchement ') + (ui.startAt == null ? 'maintenant' : whenTxt(s0)) +
+      (dc && ui.preheat ? ' · batterie préchauffée' : '');
+  }
+  el.innerHTML =
+    '<div class="recap-top"><span class="cap">' + esc(kicker) + '</span>' + erase + '</div>' +
+    '<div class="recap-main"><span><span class="cap">' + bigLbl + '</span><span class="recap-big">' + big + '</span></span>' +
+      '<span class="recap-ready"><span class="cap">Prête</span><b>' + esc(readyTxt(pick.ready, pick.sim.minutes)) + '</b></span></div>' +
+    '<div class="bar">' + segs.map(s => '<i style="left:' + s[0] + '%;width:' + Math.max(0, s[1] - s[0]) + '%;background:' + s[2] + '"></i>').join('') + '</div>' +
+    '<div class="bar-leg"><span>' + ui.from + ' %</span><span>' + esc(legRight) + '</span></div>' +
+    '<p class="recap-sub">' + esc(sub) + '</p>';
+}
+
+function render(){
+  const rs = rows(), pick = pickedRow(rs);
+  renderBornes(); renderTemp(); renderPrep();
+  renderTable(rs, pick);
+  renderRecap(rs, pick);
+  return { rs, pick };
+}
+
+/* ---------- plan gardé ---------- */
+function savePlan(){
+  if (ui.startAt == null) ui.startAt = Date.now();
+  const rs = rows(), pick = pickedRow(rs), p = preset();
+  const s0 = ui.startAt;
+  // En route : jusqu'à la fin de la journée. Au chalet : jusqu'à ce que l'auto soit prête.
+  const endOfDay = new Date(s0); endOfDay.setHours(23, 59, 59, 999);
+  let exp = endOfDay.getTime();
+  if (pick && !pick.sim.dead) exp = p.type === 'dc' ? Math.max(exp, pick.ready + 3600000) : pick.ready;
+  plan = {
+    presetId:ui.presetId, from:ui.from, add:ui.add, target:ui.target,
+    split:ui.split, preheat:ui.preheat, startAt:s0,
+    tempIdx: tempIdx(),
+    outsideC: ui.tempPick == null ? (plan ? plan.outsideC : outsideC) : null,
+    expiresAt: exp
+  };
+  try { localStorage.setItem(STORE_PLAN, JSON.stringify(plan)); } catch(e){}
+}
+function erasePlan(){
+  plan = null; ui.startAt = null;
+  try { localStorage.removeItem(STORE_PLAN); } catch(e){}
+}
+
+// Une estimation vaut d'être comptée quand elle répond à un geste, une fois par salve.
+let minuterieEstimation;
+function marquerEstimation(){
+  clearTimeout(minuterieEstimation);
+  minuterieEstimation = setTimeout(()=>window.track?.('recharge-estimate-run', {}), 1200);
+}
+
+// `gesture` : un réglage vient de changer, donc le plan est (re)gardé.
+function commit(gesture){
+  if (gesture) { savePlan(); marquerEstimation(); }
+  render();
+  saveUi();
+}
+
+/* =========================================================
+   Événements — écran principal
+   ========================================================= */
+$('bornes').addEventListener('click', e=>{
+  const b = e.target.closest('[data-preset]'); if (!b) return;
+  ui.presetId = b.dataset.preset;
+  window.track?.('recharge-preset-select', { preset: ui.presetId });
+  commit(true);
+});
+
+$('btnTemp').addEventListener('click', ()=>{
+  const open = $('temps').hidden;
+  $('temps').hidden = !open;
+  $('btnTemp').setAttribute('aria-expanded', String(open));
+  $('btnTemp').textContent = open ? 'Fermer' : 'Changer';
+});
+$('temps').addEventListener('click', e=>{
+  const b = e.target.closest('[data-temp]'); if (!b) return;
+  if (b.dataset.temp === 'auto'){ ui.tempPick = null; tempPickAt = 0; if (plan){ plan.tempIdx = null; } }
+  else { ui.tempPick = parseInt(b.dataset.temp, 10); tempPickAt = Date.now(); if (plan) plan.tempIdx = ui.tempPick; }
+  if (plan && plan.tempIdx == null){ plan.tempIdx = autoTempIdx(); plan.outsideC = outsideC; }
+  $('temps').hidden = true; $('btnTemp').textContent = 'Changer'; $('btnTemp').setAttribute('aria-expanded', 'false');
+  window.track?.('recharge-temp-select', { temp: b.dataset.temp });
+  commit(true);
+});
+
+$('swPre').addEventListener('click', ()=>{ ui.preheat = !ui.preheat; commit(true); });
+$('swSplit').addEventListener('click', ()=>{ ui.split = !ui.split; commit(true); });
+
+$('socRange').addEventListener('input', e=>{ ui.from = clampInt(+e.target.value, 0, 99); commit(true); });
+
+$('tbl').addEventListener('click', e=>{
+  const b = e.target.closest('[data-row]'); if (!b) return;
+  const k = parseInt(b.dataset.row, 10);
+  if (preset().type === 'dc') ui.add = k; else ui.target = k;
+  commit(true);
+});
+
+$('recap').addEventListener('click', e=>{
+  if (e.target.id === 'btnErase'){ erasePlan(); window.track?.('recharge-plan-erase', {}); commit(false); }
+});
+
+/* ---------- heure d'arrivée ou de branchement ---------- */
+function localInput(ms){
+  const d = new Date(ms), z = n => String(n).padStart(2,'0');
+  return d.getFullYear() + '-' + z(d.getMonth()+1) + '-' + z(d.getDate()) + 'T' + z(d.getHours()) + ':' + z(d.getMinutes());
+}
+function ouvrirQuand(){
+  const inp = $('inWhen');
+  inp.value = localInput(startTime());
+  inp.hidden = false; $('btnWhen').hidden = true; $('btnNow').hidden = true;
+  inp.focus();
+  if (typeof inp.showPicker === 'function'){ try { inp.showPicker(); } catch(e){} }
+}
+function fermerQuand(){ $('inWhen').hidden = true; $('btnWhen').hidden = false; renderPrep(); }
+$('btnWhen').addEventListener('click', ouvrirQuand);
+$('inWhen').addEventListener('change', ()=>{
+  const v = $('inWhen').value;
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(v);
+  if (m){
+    const t = new Date(+m[1], +m[2]-1, +m[3], +m[4], +m[5]).getTime();
+    if (isFinite(t) && Math.abs(t - Date.now()) < 14*DAY) ui.startAt = t;
+  }
+  fermerQuand();
+  window.track?.('recharge-start-set', { mode: 'heure' });
+  commit(true);
+});
+$('inWhen').addEventListener('blur', fermerQuand);
+$('btnNow').addEventListener('click', ()=>{
+  ui.startAt = Date.now();
+  window.track?.('recharge-start-set', { mode: 'maintenant' });
+  commit(true);
+});
+
+/* ---------- température du moment ---------- */
+// Lue chez Open-Meteo, comme la page En route : position arrondie à ~10 km, jamais
+// gardée. Sans réseau ou sans permission, le dernier choix ou la saison prennent le relais.
+function lireDehors(){
+  if (outsideC != null || !navigator.geolocation || !navigator.onLine) return;
+  navigator.geolocation.getCurrentPosition(async pos=>{
+    try {
+      const u = 'https://api.open-meteo.com/v1/forecast?current=temperature_2m&latitude=' +
+        pos.coords.latitude.toFixed(1) + '&longitude=' + pos.coords.longitude.toFixed(1);
+      const d = await (await fetch(u)).json();
+      const c = d && d.current && d.current.temperature_2m;
+      if (typeof c === 'number'){
+        outsideC = c;
+        try { localStorage.setItem(STORE_OUT, JSON.stringify({ c, at: Date.now() })); } catch(e){}
+        render(); saveUi();
+      }
+    } catch(e){}
+  }, ()=>{}, { enableHighAccuracy:false, maximumAge: 30*60000, timeout: 10000 });
+}
+
+/* =========================================================
+   Configuration — rendu et événements
+   ========================================================= */
+function renderCfg(){
+  $('cUsable').value  = cfg.battery.usableKwh;
+  $('cOnboard').value = cfg.battery.onboardAcKw;
+  $('cAcLoss').value  = +(cfg.battery.acLoss * 100).toFixed(1);
+  $('cDcLoss').value  = +(cfg.battery.dcLoss * 100).toFixed(1);
+  $('cLimit').value   = cfg.ceWarnSoc;
+
+  $('tbPresets').innerHTML = cfg.presets.map((p,i)=>
+    '<tr><td>' + esc(p.name + ' · ' + p.sub) + '</td>' +
+    '<td><input type="number" inputmode="decimal" step="0.1" min="0.1" max="400" data-pk="' + i + '" value="' + p.kw + '"></td>' +
+    '<td><input type="number" inputmode="decimal" step="0.01" min="0.1" max="1" data-pr="' + i + '" value="' + p.real + '"></td></tr>'
+  ).join('');
+
+  $('tbCurve').innerHTML = cfg.curve.map((s,i)=>
+    '<tr><td>' + s.from + ' → ' + s.to + ' %</td>' +
+    '<td><input type="number" inputmode="decimal" step="1" min="1" max="400" data-ck="' + i + '" value="' + s.kw + '"></td></tr>'
+  ).join('');
+
+  $('tbTemps').innerHTML = cfg.temps.map((t,i)=>
+    '<tr><td>' + esc(t.label) + '</td>' +
+    '<td><input type="number" inputmode="decimal" step="0.05" min="0.1" max="1" data-td="' + i + '" value="' + t.dcFactor + '"></td>' +
+    '<td><input type="number" inputmode="decimal" step="1" min="1" max="400" data-tc="' + i + '" value="' + (isNum(t.dcCap) ? t.dcCap : '') + '"></td>' +
+    '<td><input type="number" inputmode="decimal" step="0.05" min="0" max="1" data-ta="' + i + '" value="' + t.acFactor + '"></td></tr>'
+  ).join('');
+}
+
+function readNum(el, lo, hi, fallback){
+  const v = parseFloat(String(el.value).replace(',', '.'));
+  if (!isFinite(v)) return fallback;
+  return Math.max(lo, Math.min(hi, v));
+}
+
+// Un seul écouteur pour toute la page de configuration.
+// La valeur normalisée est réécrite dans le champ, sans reconstruire le formulaire.
+$('viewCfg').addEventListener('change', e=>{
+  const el = e.target;
+  if (!(el instanceof HTMLInputElement) || el.type !== 'number') return;
+  const d = el.dataset;
+  let out;
+
+  if (el === $('cUsable'))       out = cfg.battery.usableKwh   = readNum(el, 10, 200, cfg.battery.usableKwh);
+  else if (el === $('cOnboard')) out = cfg.battery.onboardAcKw = readNum(el, 1, 30, cfg.battery.onboardAcKw);
+  else if (el === $('cAcLoss'))  out = +((cfg.battery.acLoss = readNum(el, 0, 40, cfg.battery.acLoss*100) / 100) * 100).toFixed(1);
+  else if (el === $('cDcLoss'))  out = +((cfg.battery.dcLoss = readNum(el, 0, 40, cfg.battery.dcLoss*100) / 100) * 100).toFixed(1);
+  else if (el === $('cLimit'))   out = cfg.ceWarnSoc = Math.round(readNum(el, 50, 100, cfg.ceWarnSoc));
+  else if (d.pk !== undefined)   out = cfg.presets[+d.pk].kw       = readNum(el, 0.1, 400, cfg.presets[+d.pk].kw);
+  else if (d.pr !== undefined)   out = cfg.presets[+d.pr].real     = readNum(el, 0.1, 1, cfg.presets[+d.pr].real);
+  else if (d.ck !== undefined)   out = cfg.curve[+d.ck].kw         = readNum(el, 1, 400, cfg.curve[+d.ck].kw);
+  else if (d.td !== undefined)   out = cfg.temps[+d.td].dcFactor   = readNum(el, 0.1, 1, cfg.temps[+d.td].dcFactor);
+  else if (d.ta !== undefined)   out = cfg.temps[+d.ta].acFactor   = readNum(el, 0, 1, cfg.temps[+d.ta].acFactor);
+  else if (d.tc !== undefined){
+    // Champ vide = aucun plafond thermique
+    const raw = String(el.value).trim();
+    const cap = raw === '' ? null : readNum(el, 1, 400, 1);
+    cfg.temps[+d.tc].dcCap = cap;
+    out = cap === null ? '' : cap;
+  }
+  else return;
+
+  el.value = out;
+  saveConfig();
+  commit();
+  flash('Enregistré');
+});
+
+let flashTimer;
+function flash(msg){
+  const el = $('cfgMsg');
+  el.textContent = msg;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(()=>{ el.textContent = ''; }, 2000);
+}
+
+let cfgOpen = false;
+
+function showCfg(on){
+  cfgOpen = on;
+  $('viewMain').hidden = on;
+  $('viewCfg').hidden = !on;
+  $('btnCfg').setAttribute('aria-label', on ? 'Fermer la configuration' : 'Configuration');
+  $('btnCfg').querySelector('.i-gear').hidden = on;
+  $('btnCfg').querySelector('.i-close').hidden = !on;
+  if (on){ renderCfg(); window.track?.('recharge-config-open', {}); }
+  window.scrollTo(0, 0);
+}
+
+$('btnCfg').addEventListener('click', ()=>showCfg(!cfgOpen));
+$('btnBack').addEventListener('click', ()=>showCfg(false));
+
+$('btnReset').addEventListener('click', ()=>{
+  if (!confirm('Réinitialiser tous les réglages aux valeurs par défaut ?')) return;
+  cfg = clone(DEFAULTS);
+  saveConfig();
+  renderCfg();
+  commit();
+  window.track?.('recharge-config-reset', {});
+  flash('Réglages réinitialisés');
+});
+
+$('btnExport').addEventListener('click', ()=>{
+  const blob = new Blob([JSON.stringify(cfg, null, 2)], { type:'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'recharge-config.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url), 1000);
+  window.track?.('recharge-config-export', {});
+  flash('Configuration exportée');
+});
+
+$('btnImport').addEventListener('click', ()=>$('fileImport').click());
+
+$('fileImport').addEventListener('change', e=>{
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = ()=>{
+    try {
+      const raw = JSON.parse(String(r.result));
+      const next = clone(DEFAULTS);
+      mergeConfig(next, raw);
+      cfg = next;
+      saveConfig();
+      renderCfg();
+      commit();
+      window.track?.('recharge-config-import', { issue: 'ok' });
+      flash('Configuration importée');
+    } catch(err){
+      window.track?.('recharge-config-import', { issue: 'illisible' });
+      flash('Fichier illisible');
+    }
+    e.target.value = '';
+  };
+  r.readAsText(f);
+});
+
+/* =========================================================
+   Démarrage
+   ========================================================= */
+commit(false);
+lireDehors();
+
+// L'heure « maintenant » et la progression au chalet avancent : on redessine aux 30 s
+// et au retour en avant-plan. Un plan échu s'efface de lui-même.
+function rafraichir(){
+  if (!$('inWhen').hidden) return;
+  if (plan && plan.expiresAt <= Date.now()) erasePlan();
+  render();
+}
+setInterval(rafraichir, 30000);
+document.addEventListener('visibilitychange', ()=>{ if (!document.hidden){ rafraichir(); lireDehors(); } });
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  // À chaque ouverture, vérifier s'il y a une nouvelle version et recharger une fois
+  // quand elle prend le relais : sinon l'iPhone garde l'ancienne page en mémoire.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', ()=>{ if (hadController && !reloaded){ reloaded = true; location.reload(); } });
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      reg.update().catch(()=>{});
+      document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) reg.update().catch(()=>{}); });
+    }).catch(()=>{});
+  });
+}
+</script>
+
+<!-- Mesure d'audience — GoatCounter. Ouvrir la page une fois avec `?owner`
+     marque l'appareil : les visites de Marc-Olivier partent alors sous un
+     chemin préfixé et ne gonflent plus les chiffres du public. -->
+<script>
+  if (new URLSearchParams(location.search).has('owner'))
+    localStorage.setItem('gc-owner','1');
+  window.goatcounter = {
+    path: function(p) {
+      return localStorage.getItem('gc-owner') ? 'owner'+p : p;
+    }
+  };
+</script>
+<script data-goatcounter="https://mobergeron.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+<script type="module">
+  import { trackVisit } from './analytics.js';
+  trackVisit('recharge');
+</script>
+</body>
+</html>
